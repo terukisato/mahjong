@@ -4,6 +4,10 @@
 
 function tsvg(t,w,h){
   if(!t) return '';
+  // Tile artwork from public/tiles.js (traced/redrawn tile set). The
+  // hand-drawn renderers below stay as a fallback if that file is missing.
+  const art=window.JanshinTiles&&window.JanshinTiles.svg(t,w,h);
+  if(art) return art;
   const s=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">`;
   const e='</svg>';
   const red=!!t.red;
