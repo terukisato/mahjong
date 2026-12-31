@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>雀心 - Janshin</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Cinzel+Decorative:wght@400;700&family=Noto+Sans+JP:wght@300;400;700&family=Yuji+Syuku&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=0.15.3">
+<link rel="stylesheet" href="/style.css?v=0.18.2">
+<!-- three.js, hosted here; only fetched when the 3D table setting is on (loadTable3d in script.js). -->
+<script type="importmap">{"imports":{"three":"/vendor/three-0.169.0/three.module.min.js"}}</script>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <!-- Without a manifest the home-screen/installed app is only a bookmark and
@@ -84,6 +86,16 @@
   </div>
 </div>
 <div id="settings-backdrop" onclick="toggleSettings()"></div>
+<!-- Landscape only: covers everything while the window is upright (shown by
+     .turn in style.css; the button is wired up in script.js). -->
+<div class="turn" id="turn" role="dialog" aria-modal="true" aria-labelledby="turn-title">
+  <div class="turn-phone" aria-hidden="true"><i>雀</i></div>
+  <div class="turn-jp" aria-hidden="true">横向き</div>
+  <h2 class="turn-title" id="turn-title"><span class="turn-touch">Turn your phone sideways</span><span class="turn-mouse">Make this window wider</span></h2>
+  <p class="turn-live">Your game is still running.</p>
+  <p class="turn-touch turn-help">If the screen doesn’t turn, switch off rotation lock.</p>
+  <button class="turn-btn" id="turn-btn" type="button" hidden>Play sideways</button>
+</div>
 <div class="bg"></div><div class="bgg"></div>
 
 <!-- ════════════════════════════════════════════════════════════
@@ -236,7 +248,6 @@
       <div class="sp-row"><span class="sp-label">Kuitan (Open Tanyao)</span><button class="sp-toggle" id="btn-rule-kuitanAri" onclick="toggleRule('kuitanAri')" title="Kuitan on/off"></button></div>
       <div class="sp-row"><span class="sp-label">Double Ron</span><button class="sp-toggle" id="btn-rule-doubleRon" onclick="toggleRule('doubleRon')" title="Double Ron on/off"></button></div>
       <div class="sp-row"><span class="sp-label">Nagashi Mangan</span><button class="sp-toggle" id="btn-rule-nagashiMangan" onclick="toggleRule('nagashiMangan')" title="Nagashi Mangan on/off"></button></div>
-      <div class="sp-row"><span class="sp-label">Chonbo (False Declaration Penalty)</span><button class="sp-toggle off" id="btn-rule-chonbo" onclick="toggleRule('chonbo')" title="Chonbo on/off"></button></div>
     </div>
     <!-- Only shown when this modal was opened via Room List's "+ Create
          Room" (see openCreateRoomRules/confirmCreateRoom in script.js) —
@@ -710,8 +721,8 @@
     <div class="ig"><label for="changeusername-current">Current Code</label>
       <input type="password" id="changeusername-current" maxlength="20" placeholder="Enter current code">
     </div>
-    <div class="ig"><label for="changeusername-new">New Username</label>
-      <input type="text" id="changeusername-new" maxlength="20">
+    <div class="ig"><label for="changeusername-new">New Username (up to 10 characters)</label>
+      <input type="text" id="changeusername-new" maxlength="10">
     </div>
     <div id="changeusername-error" class="profile-error"></div>
     <button class="bp" data-kj="名" onclick="submitChangeUsername()">Save Username</button>
@@ -829,13 +840,13 @@
   <div class="about-title">Store</div>
   <div class="shop-balance" id="shop-balance"><span class="coin-icon" id="shop-coin-icon"></span><span id="shop-coin-amount">0</span></div>
   <div class="about-body">
-    <p class="shop-section-label">Player Icons</p>
+    <p class="shop-section-label"><b lang="ja" aria-hidden="true">紋</b>Player Icons</p>
     <div id="shop-icon-list" class="shop-grid"></div>
-    <p class="shop-section-label">Nameplates</p>
+    <p class="shop-section-label"><b lang="ja" aria-hidden="true">札</b>Nameplates</p>
     <div id="shop-nameplate-list" class="shop-grid"></div>
     <!-- How your ツモ/ロン/リーチ is staged in the win/riichi cutscene, seen
          by everyone at the table (see CALLSTYLE_CATALOG / renderShopCallStyles). -->
-    <p class="shop-section-label">Call Styles</p>
+    <p class="shop-section-label"><b lang="ja" aria-hidden="true">声</b>Call Styles</p>
     <div id="shop-callstyle-list" class="shop-grid"></div>
   </div>
 </div>
@@ -1041,7 +1052,7 @@
   <div class="about-title">Create Profile</div>
   <div class="about-body">
     <div class="ig"><label for="dev-newname">Profile Name</label>
-      <input type="text" id="dev-newname" maxlength="20">
+      <input type="text" id="dev-newname" maxlength="10">
     </div>
     <div class="ig"><label for="dev-newcode">Unlock Code</label>
       <input type="password" id="dev-newcode" maxlength="20" placeholder="At least 4 characters">
@@ -1229,7 +1240,9 @@
   </div>
   <button class="settings-icon-btn user-icon-btn" id="user-icon-btn" onclick="toggleUserProfile()" title="User Profile" style="display:none;right:calc(var(--ui-vmin, 7.2px) * 5.556);">人</button>
   <button class="settings-icon-btn" onclick="toggleSettings()" title="Settings">☰</button>
-  <div class="logo"><div class="logo-k">雀 心</div><div class="logo-s">Janshin</div></div>
+  <!-- The start screen's look carried on: its art (a copy of .st-art is put
+       here at boot, see lobbyArt in script.js) and its logo, left of the card. -->
+  <div class="logo"><div class="logo-k st-logo">雀心</div><div class="st-sub"><span>Janshin</span><i aria-hidden="true"></i></div></div>
 
   <!-- Log In gate — shown before the game-selection card below (same
        .card size/style, see showLobbyLoginCard/showLobbyGameCard in
@@ -1253,16 +1266,6 @@
     </div>
 
     <div id="lobby-login-fields">
-      <!-- Continue as Guest sits above the identifier field, right-aligned
-           — the one thing on this card that doesn't need a filled-in
-           field at all, so it sits apart from the fields themselves. -->
-      <div class="lobby-guest-row"><a href="#" class="lobby-auth-link" onclick="continueAsGuestFromLobby();return false;">Continue as Guest</a></div>
-      <!-- Opens its own window (#choose-profile-modal below) rather than
-           expanding inline — picking a name there just fills
-           #lobby-identifier and closes that window; from there it behaves
-           exactly as if the name had been typed, the password field below
-           is unaffected. -->
-      <div><a href="#" class="lobby-auth-link" onclick="toggleChooseProfileModal();return false;">Choose an Existing Profile</a></div>
       <!-- .ig-float — floating label: "Username"/"Password" live INSIDE
            the box (like a placeholder) until the field is focused or
            filled, then shrink and move to the box's own top edge (see
@@ -1284,20 +1287,26 @@
           </button>
         </div>
       </div>
-      <label class="profile-remember-row"><input type="checkbox" id="lobby-remember"> Remember me</label>
+      <!-- Choose an Existing Profile opens its own window
+           (#choose-profile-modal): picking a name there fills
+           #lobby-identifier as if it had been typed. -->
+      <div class="lobby-login-row">
+        <label class="profile-remember-row"><input type="checkbox" id="lobby-remember"> Remember me</label>
+        <a href="#" class="lobby-auth-link" onclick="toggleChooseProfileModal();return false;">Choose an Existing Profile</a>
+      </div>
       <div id="lobby-login-error" class="profile-error"></div>
-      <button class="bp" data-kj="入" onclick="submitLobbyLogin()">Log In</button>
-      <!-- Wrapped in its own block so only the TEXT is clickable
-           (.lobby-auth-link is inline-block, sized to its own content)
-           rather than the link stretching to fill the whole line the way
-           a block-level anchor would. -->
-      <div><a href="#" class="lobby-auth-link" onclick="showLobbySignup();return false;">Create an Account</a></div>
+      <!-- Guest is a full button: it's the quickest way in for a new player. -->
+      <div class="lobby-actions">
+        <button class="bp" data-kj="入" onclick="submitLobbyLogin()">Log In</button>
+        <button class="bp bp-glass" data-kj="客" id="lobby-guest" onclick="continueAsGuestFromLobby()">Play as Guest</button>
+      </div>
+      <div class="lobby-login-foot">New to Janshin? <a href="#" class="lobby-auth-link" onclick="showLobbySignup();return false;">Create an Account</a></div>
     </div>
 
     <div id="lobby-signup-fields" style="display:none;">
       <div class="ig ig-float">
-        <input type="text" id="lobby-signup-name" maxlength="20" placeholder=" ">
-        <label for="lobby-signup-name">Name</label>
+        <input type="text" id="lobby-signup-name" maxlength="10" placeholder=" ">
+        <label for="lobby-signup-name">Name (up to 10 characters)</label>
       </div>
       <div class="ig ig-float">
         <div class="pw-field">
@@ -1328,37 +1337,13 @@
   </div>
 
   <div class="card" id="lobby-game-card" style="display:none;">
-    <!-- Back button, header, and Rankings/Match Settings all share one
-         flex row now (rather than the header sitting in normal flow below
-         two absolutely-positioned icon groups) so all four sit on the
-         same visual baseline — see .card-header-row. -->
     <div class="card-header-row">
-      <!-- Back-to-menu, this panel's own top-left corner. -->
       <button class="back-icon-btn" onclick="backToMenu()" title="Back to Menu">←</button>
-      <!-- Live readout of what you're about to play — mode/player-count
-           (e.g. "東風戦 TONPUU · 四人麻雀 YONMA"); other active rules go on
-           the line right below this whole row (.lobby-rules-summary).
-           Driven by the current Match Settings picks (updateMatchSummary)
-           until a room exists, then swapped for that room's actual,
-           no-longer-editable settings (renderWaitingRules) — see
-           showWaiting/resetLobby in script.js. Static text here is just a
-           pre-JS fallback matching the built-in defaults. -->
-      <h2 id="lobby-header">東風戦 TONPUU · 四人麻雀 YONMA</h2>
-      <!-- Icon-only versions of what used to be "⚙ Match Settings"/
-           "Rankings" text links, this panel's own top-right corner.
-           Rankings comes first in DOM order so it renders to the LEFT of
-           Match Settings (closest to the corner). Both are hidden once in
-           the waiting room — see showWaiting/resetLobby. -->
-      <div class="card-icon-btns">
-        <button class="card-icon-btn" id="rankings-icon-btn" onclick="toggleRankings()" title="Rankings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="6" height="9"></rect><rect x="9" y="7" width="6" height="14"></rect><rect x="15" y="15" width="6" height="6"></rect></svg>
-        </button>
-        <button class="card-icon-btn" id="match-settings-link" onclick="toggleRulesModal()" title="Match Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-        </button>
-      </div>
+      <h2 id="lobby-title">Lobby</h2>
+      <!-- Hidden in the waiting room (showWaiting/resetLobby). -->
+      <button class="lobby-tool" id="rankings-icon-btn" onclick="toggleRankings()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="6" height="9"></rect><rect x="9" y="7" width="6" height="14"></rect><rect x="15" y="15" width="6" height="6"></rect></svg>Rankings</button>
     </div>
-    <div class="lobby-rules-summary" id="lobby-rules-summary"></div>
     <div id="lobby-inputs">
     <!-- Defaults to Guest — playable immediately with no profile chosen.
          Guest play holds no data at all (see recordGameResult's isGuest
@@ -1377,13 +1362,20 @@
              in script.js, same as #pnp-name above. -->
         <span class="pnp-title" id="pnp-title"></span>
       </span>
+      <!-- At the plate's far end, away from Quick Match below it. -->
+      <button class="pnp-logout" onclick="confirmLogout()">Logout</button>
     </div>
-    <!-- Logout — its own row below the nameplate now (used to be a
-         hover-revealed label inside the nameplate itself, see
-         .pnp-change's old comment history), same About-text color as
-         .lobby-auth-link. -->
-    <a href="#" class="lobby-auth-link nameplate-logout" onclick="confirmLogout();return false;">Logout</a>
     </div>
+    <!-- What you're about to play, and the way to change it: the whole bar
+         opens Match Settings. Follows the current picks (updateMatchSummary)
+         until a room exists, then shows that room's own settings
+         (renderWaitingRules), locked: no Change, no click (showWaiting). The
+         text here is only a stand-in until the script runs. -->
+    <button class="match-bar" id="match-bar" onclick="toggleRulesModal()" title="Match Settings">
+      <span class="match-now"><b id="lobby-header">東風戦 TONPUU · 四人麻雀 YONMA</b><small id="lobby-rules-summary"></small></span>
+      <span class="match-change" id="match-settings-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Change</span>
+    </button>
     <!-- Two distinct entry points, not one ambiguous "Find Match": Quick
          Match goes straight into a game against bots, no waiting room (see
          findMatch/'quick_match' in server/index.js); Room List is for
@@ -1405,12 +1397,13 @@
            has no host at all, and join_room's caller is never the host —
            see 'joined's isHost in server/index.js). Opens the Invite
            Players picker (see toggleInviteModal in script.js). A plain
-           text link rather than a third button — Ready/Cancel are already
-           two full-width buttons on this panel, and Invite is a much
-           rarer, lower-stakes action than either. -->
+           text link rather than a third button: a much rarer,
+           lower-stakes action than Ready/Cancel. -->
       <a href="#" class="invite-link" id="binvite" onclick="openInviteModal('waiting');return false;" style="display:none;">✉ Invite Players</a>
-      <button class="bp ready-btn" data-kj="準" id="bready">Ready</button>
-      <button class="bs" data-kj="戻" id="bcancel">✕ Cancel</button>
+      <div class="lobby-actions">
+        <button class="bp ready-btn" data-kj="準" id="bready">Ready</button>
+        <button class="bp bp-glass" data-kj="戻" id="bcancel">Cancel</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1423,6 +1416,8 @@
     <div class="tb-title"><span class="tb-jp">雀心</span> <span class="tb-en">Janshin</span> <span id="tb-mode" class="tb-mode-label"></span></div>
     <div class="tb-st" id="tst">—</div>
     <div class="tb-right">
+      <!-- Phones that allow it only (Android): see the full-screen block in script.js. -->
+      <button class="settings-icon-btn fs-btn" id="bfull" type="button" title="Full screen" aria-label="Full screen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path class="fs-in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="fs-out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
       <button class="bl" id="bleave">✕ Leave</button>
       <button class="settings-icon-btn" id="bsettings" title="Settings">☰</button>
     </div>
@@ -1604,8 +1599,8 @@
   <div class="chat-color-picker" id="chat-color-picker"></div>
 
   <!-- Seat-emoji-reaction popup — same "opens upward from its button"
-       pattern as the colour picker above. Picking one pops the emoji up
-       over YOUR OWN play area on every client (see showEmojiPopup in
+       pattern as the colour picker above. Picking one plays an effect
+       around YOUR OWN hand on every client (see playHandFx in
        script.js), not attached to any chat message. -->
   <div class="chat-color-picker chat-emoji-picker" id="chat-emoji-picker"></div>
 
@@ -1706,11 +1701,6 @@
   <linearGradient id="cs-jade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14583c"/><stop offset="1" stop-color="#072117"/></linearGradient>
 </defs></svg>
 <div class="chat-float" id="chat-float"></div>
-<!-- Seat-emoji popups land here (see showEmojiPopup in script.js) — a
-     separate unrotated fixed layer rather than nesting inside .pa-t/.pa-l/
-     .pa-r, since those are CSS-rotated 90/180deg to orient opponents'
-     tiles toward the table centre and would rotate/flip the emoji too. -->
-<div class="emoji-layer" id="emoji-layer"></div>
 
 <!-- ════════════════════════════════════════════════════════════
      DORA INDICATOR PANEL (fixed top-left)
@@ -1735,7 +1725,9 @@
   </div>
 </div>
 
-<script src="/tiles.js?v=0.15.3"></script>
-<script src="/script.js?v=0.15.3"></script>
+<script src="/release-notes.js?v=0.18.2"></script>
+<script src="/tiles.js?v=0.18.2"></script>
+<script src="/handfx.js?v=0.18.2"></script>
+<script src="/script.js?v=0.18.2"></script>
 </body>
 </html>

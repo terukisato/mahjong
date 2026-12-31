@@ -1068,7 +1068,7 @@ function onMsg(m){
   else if(m.type==='chi'){callGlow('chi',m.seat);}
   else if(m.type==='kita'){callGlow('kita',m.seat);}
   else if(m.type==='chat'){showChatMsg(m.name,m.text,m.color,m.id);}
-  else if(m.type==='emoji_react'){showEmojiPopup(m.seat,m.emoji);}
+  else if(m.type==='emoji_react'){playHandFx(m.seat,m.emoji);}
   else if(m.type==='msg_react'){onMsgReact(m);}
 }
 
@@ -2442,6 +2442,7 @@ function rpTableEnter(){
   ctrTurnAngle=null;
   $('s-game').classList.remove('hidden');
   document.body.classList.add('rp-live');
+  syncTable3d();
   updateTileSizes();
 }
 function rpTableLeave(){
@@ -2454,6 +2455,7 @@ function rpTableLeave(){
   $('dora-panel').style.display='none';
   $('s-game').classList.add('hidden');
   ctrTurnAngle=null;
+  syncTable3d();
   updateTileSizes();
 }
 // Everything renderState fills, emptied — so a later real game (or the
@@ -2461,6 +2463,7 @@ function rpTableLeave(){
 function rpTableClear(){
   ['hdb','hdt','hdl','hdr','mlb','mlt','mll','mlr','dzb','dzt','dzl','dzr','kb','kt','kl','kr'].forEach(id=>{ const el=$(id); if(el) el.innerHTML=''; });
   ['b','r','t','l'].forEach(id=>{ const rs=$('rs'+id); if(rs) rs.style.display='none'; $('np'+id)?.classList.remove('active'); $('hd'+id)?.classList.remove('rp-open-row'); });
+  table3d?.clear();
 }
 
 function renderReplayTable(decision){ rpAsSeat(()=>rpDrawTable(decision)); }
@@ -2472,7 +2475,11 @@ function rpDrawTable(decision){
   // seek, new round) redraws silently, as renderState does for prev===m.
   const lt=rp.tv.last;
   const prev=lt&&lt.ri===ri&&lt.f===f-1?lt.m:m;
+  if(lt&&lt.ri!==ri) table3d?.clear();   // tile ids start over in every round
   rp.tv.last={ri,f,m};
+  const showAll=$('rp-show-hands').checked;
+  if(showAll) m.openHands=hands.map((h,s)=>s===me?null:[...h,...(s===drawnBy?[st.drawn]:[])].map(t=>({...rpTile(t.k),id:t.id})));
+  m.marks=rpMarks(decision,hands[me],drawnBy===me?st.drawn:null,ev[f]);
   cdWallMax=liveWall;
   // renderState only ever turns riichi sticks on (a new hand turns them
   // off in a live game) — a frame before the declaration needs them off.
@@ -2482,7 +2489,6 @@ function rpDrawTable(decision){
   // Show all hands: opponents' concealed tiles face up, in the same rows.
   // .rp-open-row turns each row to face its owner, as their melds do — the
   // rows' own rotation is set for the face-down tile-tops (.tsm).
-  const showAll=$('rp-show-hands').checked;
   for(let i=1;i<n;i++) $('hd'+P[i])?.classList.toggle('rp-open-row',showAll);
   if(showAll){
     for(let i=1;i<n;i++){
@@ -2498,19 +2504,21 @@ function rpDrawTable(decision){
     }
   }
 
-  // At one of your discards: the tile you threw (red) and the stronger
-  // one (green). A discard straight from the
-  // draw (tg) marks the drawn tile, not an identical copy in the hand.
-  if(decision&&decision.kind==='discard'&&decision.chosen){
-    const you=decision.chosen.k, best=decision.best&&decision.best.k!==you?decision.best.k:null;
-    const els=[...$('hdb').children].filter(el=>el.dataset.tid);
-    const byId=new Map([...hands[me],...(drawnBy===me?[st.drawn]:[])].map(t=>[String(t.id),t.k]));
-    const find=(k,skip)=>els.find(el=>el!==skip&&byId.get(el.dataset.tid)===k)||els.find(el=>el!==skip&&rpCodeKey(byId.get(el.dataset.tid)||'')===rpCodeKey(k));
-    const drawnEl=drawnBy===me?els.find(el=>el.dataset.tid===String(st.drawn.id)):null;
-    const youEl=ev[f]?.t==='x'&&ev[f].tg&&drawnEl?drawnEl:find(you,null);
-    youEl?.classList.add('rp-mark-you');
-    if(best) find(best,youEl)?.classList.add('rp-mark-best');
-  }
+  for(const [id,mark] of Object.entries(m.marks||{})) $('hdb').querySelector(`[data-tid="${id}"]`)?.classList.add('rp-mark-'+mark);
+}
+// At one of your discards: the tile you threw (red) and the stronger one
+// (green), as {tileId:'you'|'best'}. A discard straight from the draw (tg) marks
+// the drawn tile, not an identical copy in the hand.
+function rpMarks(decision,hand,drawn,e){
+  if(!(decision&&decision.kind==='discard'&&decision.chosen)) return null;
+  const you=decision.chosen.k, best=decision.best&&decision.best.k!==you?decision.best.k:null;
+  const all=[...hand,...(drawn?[drawn]:[])], marks={};
+  const find=(k,skip)=>all.find(t=>t!==skip&&t.k===k)||all.find(t=>t!==skip&&rpCodeKey(t.k)===rpCodeKey(k));
+  const mine=e?.t==='x'&&e.tg&&drawn?drawn:find(you,null);
+  if(mine) marks[mine.id]='you';
+  const other=best&&find(best,mine);
+  if(other) marks[other.id]='best';
+  return marks;
 }
 
 // The review panel can be put away to give the table the room.
@@ -5319,42 +5327,38 @@ function _shopItemState(owned,equipped){
 function _shopPriceLabel(state,price){
   return state==='equipped'?'Equipped':(state==='owned'?'Purchased':price+' coins');
 }
+// The price line: a coin and the number for something still for sale.
+function _shopPriceHtml(state,label,price){
+  return state==='buy'?shopCoinIconSvg+'<span>'+price.toLocaleString()+'</span><span class="shop-coins-word">coins</span>'
+    :(state==='equipped'?'✓ ':'')+label;
+}
+// One Store card: the item on a stage lit in its rarity's colour, then its
+// name, rarity and price.
+function _shopCard(type,item,state,art,priceLabel){
+  const btn=document.createElement('button');
+  btn.className='shop-item shop-'+state; btn.dataset.tier=item.tier;
+  btn.innerHTML='<span class="shop-art">'+art+'</span>'+
+    '<span class="shop-item-label">'+item.label+'</span>'+
+    '<span class="shop-item-tier '+item.tier+'">'+item.tier+'</span>'+
+    '<span class="shop-item-price">'+_shopPriceHtml(state,priceLabel,item.price)+'</span>';
+  btn.onclick=()=>openShopPreview(type,item);
+  return btn;
+}
 function renderShopIcons(){
   const list=$('shop-icon-list'); if(!list) return;
-  list.innerHTML='';
-  ICON_CATALOG.forEach(ic=>{
+  list.replaceChildren(...ICON_CATALOG.map(ic=>{
     const owned=ownedCosmetics.icons.includes(ic.id);
     const state=_shopItemState(owned,owned&&currentPlayerIcon===ic.id);
-    const btn=document.createElement('button');
-    btn.className='shop-item shop-'+state;
-    btn.innerHTML=ic.svg+
-      '<span class="shop-item-label">'+ic.label+'</span>'+
-      '<span class="shop-item-tier '+ic.tier+'">'+ic.tier+'</span>'+
-      '<span class="shop-item-price">'+_shopPriceLabel(state,ic.price)+'</span>';
-    btn.onclick=()=>openShopPreview('icon',ic);
-    list.appendChild(btn);
-  });
+    return _shopCard('icon',ic,state,ic.svg,_shopPriceLabel(state,ic.price));
+  }));
 }
 function renderShopNameplates(){
   const list=$('shop-nameplate-list'); if(!list) return;
-  list.innerHTML='';
-  NAMEPLATE_CATALOG.forEach(np=>{
+  list.replaceChildren(...NAMEPLATE_CATALOG.map(np=>{
     const owned=ownedCosmetics.nameplates.includes(np.id);
     const state=_shopItemState(owned,owned&&currentNameplateSkin===np.id);
-    const btn=document.createElement('button');
-    btn.className='shop-item shop-'+state;
-    const preview=document.createElement('div');
-    preview.className='np-preview '+np.cls;
-    preview.innerHTML='<span class="npv-wind">東</span><span class="npv-name">Player</span>';
-    btn.appendChild(preview);
-    const label=document.createElement('span'); label.className='shop-item-label'; label.textContent=np.label;
-    const tier=document.createElement('span'); tier.className='shop-item-tier '+np.tier; tier.textContent=np.tier;
-    const price=document.createElement('span'); price.className='shop-item-price';
-    price.textContent=_shopPriceLabel(state,np.price);
-    btn.appendChild(label);btn.appendChild(tier);btn.appendChild(price);
-    btn.onclick=()=>openShopPreview('nameplate',np);
-    list.appendChild(btn);
-  });
+    return _shopCard('nameplate',np,state,'<span class="np-preview '+np.cls+'"><span class="npv-wind">東</span><span class="npv-name">Player</span></span>',_shopPriceLabel(state,np.price));
+  }));
 }
 
 // Call styles grid — each card shows a small swatch in the style's colours
@@ -5364,20 +5368,12 @@ function _callStylePriceLabel(state,item){
 }
 function renderShopCallStyles(){
   const list=$('shop-callstyle-list'); if(!list) return;
-  list.innerHTML='';
   const owned=ownedCosmetics.callStyles||['default'];
-  CALLSTYLE_CATALOG.forEach(cs=>{
+  list.replaceChildren(...CALLSTYLE_CATALOG.map(cs=>{
     const isOwned=owned.includes(cs.id);
     const state=_shopItemState(isOwned,isOwned&&currentCallStyle===cs.id);
-    const btn=document.createElement('button');
-    btn.className='shop-item shop-'+state;
-    btn.innerHTML='<span class="cs-swatch cs-sw-'+cs.id+'"><b>'+cs.jp+'</b></span>'+
-      '<span class="shop-item-label">'+cs.label+'</span>'+
-      '<span class="shop-item-tier '+cs.tier+'">'+cs.tier+'</span>'+
-      '<span class="shop-item-price">'+_callStylePriceLabel(state,cs)+'</span>';
-    btn.onclick=()=>openShopPreview('callstyle',cs);
-    list.appendChild(btn);
-  });
+    return _shopCard('callstyle',cs,state,'<span class="cs-swatch cs-sw-'+cs.id+'"><b>'+cs.jp+'</b></span>',_callStylePriceLabel(state,cs));
+  }));
 }
 
 // ── Shop item preview ───────────────────────────────────────────────────
@@ -5420,7 +5416,7 @@ function renderShopPreview(){
   const tierEl=$('shop-preview-tier'); tierEl.className='shop-item-tier '+item.tier; tierEl.textContent=item.tier;
   // Same tier/owned/equipped -> label logic the Store grid card uses — the
   // action area below never needs to restate the price, this already has.
-  const priceEl=$('shop-preview-price'); priceEl.textContent=isCall?_callStylePriceLabel(state,item):_shopPriceLabel(state,item.price);
+  const priceEl=$('shop-preview-price'); priceEl.innerHTML=_shopPriceHtml(state,isCall?_callStylePriceLabel(state,item):_shopPriceLabel(state,item.price),item.price);
 
   const isGuest=($('iname')?.value||'')==='Guest';
   const displayName=($('iname')?.value||'').trim()||'Player';
@@ -5854,9 +5850,9 @@ function spawnYakumanMotif(layer,cfg){
 // ── Win cutscene (#cs-layer) ───────────────────────────────────────────
 // One sequenced "big moment" in place of the old tsumo/ron call banners
 // and the standalone yakuman flash: the ツモ/ロン call → (ron) the tile
-// snatch → the winning hand flips up tile by tile → yaku tick in → a
-// yakuman's themed band (palette, particle motif and sound) → points count
-// up and the limit-tier hanko presses in, then onEnd's results panel takes
+// snatch → the winning hand flips up tile by tile → a yakuman's themed
+// moment (palette, particle motif, sound and its name) → dora, then yaku
+// tick in → points count up and the limit-tier hanko presses in, then onEnd's results panel takes
 // over. Riichi has no banner; its stick just drops onto the table
 // (onRiichi). csFlashCall remains for the Store's call-style preview.
 // A win can't be skipped, and once it has played through only its "Tap to
@@ -5883,10 +5879,10 @@ function csShake(l,big){ l.classList.remove('cs-shake','cs-shake-big'); void l.o
 function csDim(l){ const d=document.createElement('div'); d.className='cs-dim'; l.appendChild(d); void d.offsetWidth; return d; }
 
 // Slash + headline block. o: {kanji, romaji, name, eyebrow, double,
-// seal, tone:'call'|'gold'|'ym', style}. style is the caller's equipped call
-// style (CALLSTYLE_CATALOG); anything but 'default' stages the call in that
-// style instead (CS_STYLES). Every entrance is CSS animation-delay, so it
-// needs no timers here.
+// tone:'call'|'gold'|'ym', style}. A yakuman's ('ym') has no slash. style is
+// the caller's equipped call style (CALLSTYLE_CATALOG); anything but
+// 'default' stages the call in that style instead (CS_STYLES). Every entrance
+// is CSS animation-delay, so it needs no timers here.
 function csCall(o){
   const c=document.createElement('div');
   const build=o.style&&o.style!=='default'&&CS_STYLES[o.style];
@@ -5898,12 +5894,11 @@ function csCall(o){
   }
   c.className='cs-call cs-tone-'+(o.tone||'call');
   const len=Math.min([...o.kanji].length,6);
-  c.innerHTML=CS_SLASH_SVG+'<div class="cs-text">'
+  c.innerHTML=(o.tone==='ym'?'':CS_SLASH_SVG)+'<div class="cs-text">'
     +(o.eyebrow?`<div class="cs-eyebrow${o.double?' double':''}">${escHtml(o.eyebrow)}</div>`:'')
     +`<div class="cs-kanji cs-len${len}">${escHtml(o.kanji)}</div>`
     +`<div class="cs-romaji">${escHtml(o.romaji)}</div>`
-    +(o.name?`<div class="cs-name">${escHtml(o.name)}</div>`:'')
-    +(o.seal?'<div class="cs-seal">雀心</div>':'')+'</div>';
+    +(o.name?`<div class="cs-name">${escHtml(o.name)}</div>`:'')+'</div>';
   return c;
 }
 function csHideCall(c){ if(!c) return; c.classList.add('out'); setTimeout(()=>c.remove(),320); }
@@ -6020,9 +6015,8 @@ function csCount(el,to,ms,id){
 // sequence plays through on its own — long enough to read the hand, yaku
 // and payment lines. The "Tap to continue" hint's bar drains over it.
 const CS_FINAL_HOLD=8000;
-// Gap between yaku/dora rows landing, and the slower pace for a named
-// yakuman's one or two rows.
-const CS_YAKU_STEP=450, CS_YAKU_STEP_YAKUMAN=650;
+// Gap between yaku/dora rows landing.
+const CS_YAKU_STEP=450;
 const csSeatName=m=>s=>s===mySeat?($('iname').value.trim()||'You'):(m.playerNames?.[s]||`Seat ${s}`);
 // Smallest hand first, so in a double/triple ron the biggest win (often a
 // yakuman) is the climax rather than being upstaged by what follows it.
@@ -6034,6 +6028,15 @@ const CS_DORA_ROWS=new Set(['Dora','Ura Dora','Aka Dora','Kita']);
 // all") worked back from each payer's score change minus their honba share.
 // prevScores is taken after this hand's riichi sticks were paid, so the
 // deltas are pure payments.
+// A hand with many yaku can still be taller than a short phone screen: shrink
+// the whole frame (it is centred, so it spills evenly) until it fits. Every
+// line is laid out from the start, only transparent, so this can run before
+// the first one shows.
+function csFit(rv){
+  const r=[...rv.children].map(e=>[e.offsetTop,e.offsetTop+e.offsetHeight]).filter(([a,b])=>b>a);
+  const need=Math.max(...r.map(x=>x[1]))-Math.min(...r.map(x=>x[0])), room=rv.clientHeight*.96;
+  if(need>room) rv.style.scale=(room/need).toFixed(3);
+}
 function csPayLine(m,w){
   if(m.reason==='ron') return `Ron · dealt in by ${csSeatName(m)(m.loser)}`;
   if(!m.prevScores||!m.scores) return 'Tsumo';
@@ -6120,7 +6123,9 @@ function playStampSfx(heavy){
 // played from a decoded buffer rather than the shared #sfx-discard element,
 // so quick badges can overlap without cutting each other off. Same
 // mute/volume as the stamp thud, at under half its level.
-// CS_BADGE_IMPACT mirrors the 60% keyframe of cs-y-press's .3s.
+// CS_BADGE_IMPACT mirrors the 60% keyframe of cs-y-press's .3s; the clack skips
+// the recording's silent start (DISCARD_SFX_LEAD) so it is heard right then,
+// together with the bell. A few ms are kept, so the attack isn't clipped.
 const CS_BADGE_GAIN=.45, CS_BADGE_IMPACT=180;
 let csClackBuf=null, csClackLoading=false;
 function csLoadClack(){
@@ -6145,8 +6150,8 @@ function playYakuBadgeSfx(dora){
     const out=ctx.createGain(); out.gain.value=CS_BADGE_GAIN; out.connect(getDiscardGainNode());
     if(csClackBuf){
       const s=ctx.createBufferSource(); s.buffer=csClackBuf;
-      s.connect(out); s.start();
-    } else { playDiscardSfx(); csLoadClack(); } // not decoded yet: plain clack this once
+      s.connect(out); s.start(0,(DISCARD_SFX_LEAD-4)/1000);
+    } else { playDiscardSfx((DISCARD_SFX_LEAD-4)/1000); csLoadClack(); } // not decoded yet: plain clack this once
     if(dora){
       const now=ctx.currentTime;
       for(const [f,peak,len] of [[1200,.28,.35],[2400,.14,.22]]){
@@ -6260,6 +6265,7 @@ function playWinCutscene(m,done){
 // (clearActiveBanners). Sequenced on timers, not on the animations'
 // .finished, so a background tab (where animations can stall) never holds
 // the round end up.
+// The clack starts DISCARD_SFX_LEAD early, so it is heard as the tile lands.
 // HOLD: how long the snatched tile rests in the winner's hand, in plain
 // view, before the reveal darkens the table.
 const RON_SNATCH_LIFT=320, RON_SNATCH_FLY=620, RON_SNATCH_HOLD=1100;
@@ -6268,6 +6274,7 @@ function clearRonSnatch(){
   ronSnatchRun++;
   document.querySelectorAll('.ron-snatch-layer').forEach(e=>e.remove());
   document.querySelectorAll('.ron-hot').forEach(e=>e.classList.remove('ron-hot'));
+  table3d?.endSnatch();
 }
 // Summed rotation of an element and its ancestors, in degrees — the seat
 // containers (.dz*, .pa-*, #hd*) are all rotated toward their owners.
@@ -6288,6 +6295,12 @@ function playRonSnatch(m,done){
   const src=[...($('dz'+seatId(m.loser))?.querySelectorAll('.tmd')||[])].at(-1);
   if(!winners.length||!tileObj||!src||tileObj.id!==winners[0].hand.at(-1)?.id
     ||matchMedia('(prefers-reduced-motion: reduce)').matches){ done(); return; }
+  if(isT3d()){
+    table3d.snatch(tileObj.id,winners.map(w=>seatId(w.winSeat)),RON_SNATCH_LIFT,RON_SNATCH_FLY);
+    setTimeout(()=>{ if(id===ronSnatchRun) playDiscardSfx(); },RON_SNATCH_LIFT+RON_SNATCH_FLY-DISCARD_SFX_LEAD);
+    setTimeout(()=>{ if(id===ronSnatchRun) done(); },RON_SNATCH_LIFT+RON_SNATCH_FLY+RON_SNATCH_HOLD);
+    return;
+  }
   // A seat's facing is its discard zone's rotation (0 for me).
   const facing=s=>screenRotation($('dz'+seatId(s)));
   const centre=r=>({x:r.left+r.width/2,y:r.top+r.height/2});
@@ -6328,7 +6341,7 @@ function playRonSnatch(m,done){
         {transform:`translate(${dx}px,${dy}px) rotate(${a0+da}deg) scale(${sc})`}
       ],{duration:RON_SNATCH_FLY,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
     }
-    setTimeout(()=>{ if(id===ronSnatchRun) playDiscardSfx(); },RON_SNATCH_FLY-40);
+    setTimeout(()=>{ if(id===ronSnatchRun) playDiscardSfx(); },RON_SNATCH_FLY-DISCARD_SFX_LEAD);
     setTimeout(()=>{ if(id===ronSnatchRun) done(); },RON_SNATCH_FLY+RON_SNATCH_HOLD);
   },RON_SNATCH_LIFT);
 }
@@ -6358,7 +6371,7 @@ async function runWinCutscene(m,l,id){
   }
   dim.classList.add('heavy');
 
-  // 2-5 for each winner: hand reveal → yaku → limit tier → points
+  // 2-5 for each winner: hand reveal → a yakuman's moment → dora, yaku → points, limit tier
   let prev=null;
   for(let i=0;i<order.length;i++){
     const w=order[i];
@@ -6366,7 +6379,9 @@ async function runWinCutscene(m,l,id){
     if(prev){ prev.classList.remove('on'); const p=prev; setTimeout(()=>p.remove(),260); await csWait(260,id); }
     // a previous winner's yakuman theme doesn't carry over
     l.removeAttribute('style'); dim.classList.remove('ym'); l.querySelectorAll('.yakuman-motif').forEach(e=>e.remove());
-    l.appendChild(rv); void rv.offsetWidth; rv.classList.add('on'); prev=rv;
+    const isYm=csIsYakuman(limit), doraEl=rv.querySelector('.cs-dora');
+    doraEl.classList.toggle('wait',isYm);
+    l.appendChild(rv); csFit(rv); void rv.offsetWidth; rv.classList.add('on'); prev=rv;
     await csWait(250,id);
     for(const f of flips.slice(0,-1)){ f.classList.remove('down'); await csWait(60,id); }
     await csWait(220,id);
@@ -6374,32 +6389,10 @@ async function runWinCutscene(m,l,id){
     rv.querySelector('.cs-melds')?.classList.add('on');
     await csWait(550,id);
 
-    const isYm=csIsYakuman(limit);
-    // One row at a time (CS_YAKU_STEP apart), a beat's pause before the dora
-    // group starts, and the han total popping up by each row's han as it lands.
-    hanTotal?.classList.add('on');
-    let han=0, doraStarted=false;
-    for(const row of rows){
-      const dora=row.classList.contains('cs-y-dora');
-      if(dora&&!doraStarted){ doraStarted=true; await csWait(350,id); }
-      row.classList.add('in');
-      // Clack on the press's impact. Yakuman rows stay silent: the themed
-      // band right after brings its own sound.
-      if(!isYm) setTimeout(()=>{ if(id===csRun) playYakuBadgeSfx(dora); },CS_BADGE_IMPACT);
-      if(hanTotal){
-        han+=Number(row.dataset.han)||0;
-        const b=hanTotal.querySelector('b'); b.textContent=han;
-        b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
-      }
-      await csWait(isYm&&rows.length<=2?CS_YAKU_STEP_YAKUMAN:CS_YAKU_STEP,id);
-    }
-    await csWait(380,id);
-
-    // A yakuman still gets its themed band (palette, motif, sound) here;
-    // every limit tier — mangan up, yakuman included — is then stamped
-    // beside the points once they've counted up (below). Mangan–sanbaiman
-    // used to get a gold band here too, dropped so the tier isn't announced
-    // twice in a row.
+    // A yakuman's themed moment (palette, motif, sound, its name) comes right
+    // after the hand: the dora and the yaku wait for it. Every limit tier —
+    // mangan up, yakuman included — is stamped beside the points once they've
+    // counted up (below).
     if(isYm){
       const isDouble=limit.cls==='lbl-double-yakuman';
       const theme=pickYakumanTheme((w.yakuList||[]).map(y=>y.name));
@@ -6411,14 +6404,37 @@ async function runWinCutscene(m,l,id){
       dim.classList.add('ym');
       spawnYakumanMotif(l,{...theme,count:(theme.count||26)+(isDouble?12:0)});
       playYakumanSfx(isDouble&&theme.soundDouble?theme.soundDouble:theme.sound);
-      c=csCall({tone:'ym',seal:true,double:isDouble,
+      c=csCall({tone:'ym',double:isDouble,
         kanji:named?theme.jp:limit.label,romaji:named?theme.romaji:limit.en.toUpperCase(),
         eyebrow:named?limit.label:''});
+      // In the space under the hand, however high that ended up.
+      c.style.top=(rv.querySelector('.cs-hand').getBoundingClientRect().bottom-l.getBoundingClientRect().top)+'px';
       l.appendChild(c);
       await csWait(220,id); csShake(l,true);
       await csWait(2000,id); csHideCall(c);
-      await csWait(250,id);
+      await csWait(300,id);
+      doraEl.classList.remove('wait');
+      await csWait(400,id);
     }
+
+    // One row at a time (CS_YAKU_STEP apart), a beat's pause before the dora
+    // group starts, and the han total popping up by each row's han as it lands.
+    hanTotal?.classList.add('on');
+    let han=0, doraStarted=false;
+    for(const row of rows){
+      const dora=row.classList.contains('cs-y-dora');
+      if(dora&&!doraStarted){ doraStarted=true; await csWait(350,id); }
+      row.classList.add('in');
+      // Clack on the press's impact.
+      setTimeout(()=>{ if(id===csRun) playYakuBadgeSfx(dora); },CS_BADGE_IMPACT);
+      if(hanTotal){
+        han+=Number(row.dataset.han)||0;
+        const b=hanTotal.querySelector('b'); b.textContent=han;
+        b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+      }
+      await csWait(CS_YAKU_STEP,id);
+    }
+    await csWait(380,id);
 
     pts.classList.add('on');
     await csCount(pts.querySelector('b'),gain,isYm?1300:900,id);
@@ -6453,6 +6469,181 @@ function toggleDiscardSfx(){
   try{ localStorage.setItem('mj-discard-sfx',discardSfxEnabled?'1':'0'); }catch(e){}
 }
 
+// ── 3D table ────────────────────────────────────────────────────────────────
+// The only table players see, live and in replays (table3d.js on three.js,
+// downloaded as soon as the screen is landscape). A 2D table is still drawn
+// underneath, hidden: the nameplates, action buttons, status and dora panel are
+// its elements, and it is the stand-in where 3D can't run at all (no WebGL), so
+// the game stays playable. Which one shows is just a class on <body>: .t3d, or
+// .t3-wait while the 3D one is on its way (style.css).
+let table3dOn=false, table3d=null, table3dLoading=false, table3dLosses=0;
+const isT3d=()=>document.body.classList.contains('t3d');
+const onTable=()=>!!(inGame||(rp&&rp.tv));
+// The graphics can't be set up in a background tab, so that waits for the page to
+// be looked at (syncTable3d).
+function startTable3d(){
+  table3dOn=true; syncTable3d();
+  document.addEventListener('visibilitychange',syncTable3d);
+}
+async function loadTable3d(){
+  if(table3d||table3dLoading) return;
+  table3dLoading=true;
+  try{
+    const mod=await import('/table3d.js?v='+encodeURIComponent(APP_VERSION));
+    table3d=await mod.createTable3D({host:document.querySelector('#s-game .table'),tiles:window.JanshinTiles,
+      onTile:clickTile,onLayout:placeTable3dOverlays,blocks:table3dBlocks,onLost:lostTable3d});
+  }catch(e){ console.warn('3D table unavailable',e); dropTable3d(); }
+  table3dLoading=false;
+  if(syncTable3d()) redrawTable();
+}
+// 3D can't run here (no WebGL, download failed): the 2D stand-in for the rest of
+// this visit. The next visit tries again.
+function dropTable3d(){
+  table3dOn=false;
+  if(syncTable3d()) redrawTable();
+  if(onTable()) toast("This device couldn't show the 3D table");
+}
+// The browser took the graphics away (often a phone, while the page was in the
+// background): set the 3D table up again, unless it keeps happening.
+function lostTable3d(){
+  document.querySelector('.t3-canvas')?.remove(); table3d=null;
+  if(++table3dLosses>3){ dropTable3d(); return; }
+  syncTable3d();
+}
+// Landscape only: portrait is too narrow for the seat's-eye view. Returns
+// whether the table switched between 2D and 3D. Also fetches the 3D code the
+// first time it could be used.
+function syncTable3d(){
+  const wide=window.innerWidth>window.innerHeight;
+  if(table3dOn&&wide&&!table3d&&!document.hidden) loadTable3d();
+  const on=!!(table3dOn&&table3d&&onTable()&&wide);
+  document.body.classList.toggle('t3-wait',table3dOn&&!table3d&&onTable()&&wide);
+  if(on===isT3d()) return false;
+  document.body.classList.toggle('t3d',on);
+  table3d?.setActive(on);
+  updateTileSizes();
+  if(onTable()) refitAllNameplates();   // the plates differ between the two tables
+  return true;
+}
+// Silent redraw of the current state in whichever table is showing.
+function redrawTable(){
+  if(rp&&rp.tv){ renderReplay(); return; }
+  if(!inGame||!lastState) return;
+  const v=buildTableView(lastState,lastState);
+  draw2D(v); draw3D(v,true); drawActions(lastState);
+}
+function draw3D(v,snap){ if(isT3d()) table3d.render(v,{snap,sel:selId}); }
+// The page's own panels that lie over the 3D table (dora top left, chat and
+// help buttons top right), in the table area's pixels.
+function table3dBlocks(){
+  const box=document.querySelector('#s-game .table').getBoundingClientRect();
+  return ['dora-panel','chat-bar','assist-bar'].map(id=>$(id).getBoundingClientRect()).filter(b=>b.width)
+    .map(b=>({left:b.left-box.left,right:b.right-box.left,top:b.top-box.top,bottom:b.bottom-box.top}));
+}
+// The action buttons pop up centred just above my hand, always in the same
+// place, with room for a selected tile to stand up. They may lie on top of any
+// tiles there, since they only show when I have something to decide.
+let table3dHand=null;
+function placeTable3dButtons(){
+  if(!table3dHand||!isT3d()) return;
+  const {rackHeight,lift}=table3dHand, css=document.body.style;
+  css.setProperty('--t3-act',(rackHeight+lift+3).toFixed(1)+'px');
+  css.setProperty('--t3-act-h',$('actbar').offsetHeight+'px');   // the tile pickers open above them
+}
+// Hangs the nameplates and action bar on the 3D view (see .t3d in style.css).
+// Each plate has one fixed spot (fixPlates in table3d.js), whatever is on the
+// table: mine and the across one beside their owner's discards (the across one
+// just below their hand), growing away from them, the side ones at the rim, pushed below a panel and kept on screen.
+// They are all the same size, whoever and however many are playing: it goes by
+// the screen alone (plateScale), a step smaller only where one would otherwise
+// touch a discard or a panel, with 3 players or with 4.
+let table3dLayout=null;
+const plateSizes=new Map();   // by zoom: measuring is slow, and this runs after every tile
+// How much the plates are enlarged from the size in style.css, where a name is
+// 8px. They grow faster than the screen does, so they are large on a big screen
+// and small on a phone, and always have room.
+function plateScale(){
+  const box=rp&&rp.tv&&document.querySelector('#s-game .table');   // a replay's table shares the screen with the review
+  const screen=box?Math.min(box.clientWidth,box.clientHeight*16/9):Math.min(innerWidth,innerHeight*16/9);
+  return Math.max(7,screen*.0139-.85)/8;
+}
+function placeTable3dOverlays(layout){
+  table3dLayout=layout;
+  const {width,height,rackHeight,plates,lift}=layout, EDGE=6;
+  const css=document.body.style; css.setProperty('--t3-rack',rackHeight.toFixed(1)+'px');
+  table3dHand={rackHeight,lift};
+  const blocks=table3dBlocks();
+  const shown=['b','r','t','l'].map(id=>({id,el:document.querySelector(id==='b'?'.np-wrap-b .np-inner':'.np-wrap-'+id),at:plates[id]})).filter(p=>p.el?.offsetWidth);
+  if(!shown.length){ placeTable3dButtons(); return; }
+  const sizeAt=zoom=>{
+    const key=[zoom,innerWidth,innerHeight].join();
+    if(!plateSizes.has(key)){
+      css.setProperty('--np-zoom',zoom);
+      plateSizes.set(key,{w:shown[0].el.offsetWidth,h:shown[0].el.offsetHeight});
+    }
+    return plateSizes.get(key);
+  };
+  // In a replay the side players' hands lie open, so the plates keep off them:
+  // outside the row, as near the wanted height as it leaves room for.
+  const lineX=([a,b],y)=>a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y);
+  const besideRow=(id,at,w,h,want,blocks)=>{
+    const out=id==='r'?1:-1, start=Math.max(EDGE,Math.min(want,height-h-EDGE));
+    for(let i=0;i<height;i+=4) for(const y of [start-i,start+i]){
+      if(y<EDGE||y>height-h-EDGE) continue;
+      const edge=Math.max(...at.row.flatMap(l=>[y,y+h].map(q=>out*lineX(l,q))))+EDGE;
+      const x=out>0?Math.max(edge,at.start??edge):Math.min(-edge,at.end??-edge)-w, fit=out>0?Math.min(x,width-w-EDGE):Math.max(x,EDGE);
+      if(out*fit+(out>0?0:-w)<edge) continue;
+      if(blocks.some(b=>fit<b.right+EDGE&&fit+w>b.left-EDGE&&y<b.bottom+EDGE&&y+h>b.top-EDGE)) continue;
+      return {x:fit,y,w,h,clear:true};
+    }
+    return null;
+  };
+  const placeOne=({id,at},zoom,sides,taken)=>{
+    const {w,h}=sizeAt(zoom), ends=at.end!==undefined;
+    const open=!!(at.row&&rp&&rp.tv), free=open&&besideRow(id,at,w,h,at.y-h/2,blocks);
+    if(free) return free;
+    let x=ends?at.end-w:at.start, y=at.top??at.y-h/2, clear=!open;
+    if(id==='b') x=Math.min(at.near-w,Math.max(x,at.room));
+    if(id==='t') x=Math.max(at.near,Math.min(x,at.room-w));
+    if(id==='b') y=Math.min(y,height-at.hand-h-EDGE/2-(rp&&rp.tv?lift*1.7:0));   // a replay's You/Best labels stand above my hand
+    if(id==='t') y=Math.min(y,at.bottom-h-EDGE);
+    if(id==='r'||id==='l') x=Math.max(EDGE,Math.min(width-w-EDGE,x));
+    for(const b of blocks) if(x<b.right+EDGE&&x+w>b.left-EDGE&&y<b.bottom+1&&y+h>b.top-EDGE){
+      const gap=id==='t'?Math.min(EDGE,(at.bottom-b.bottom-h)/2):EDGE;   // the across plate fits between the chat and the right pond
+      if(gap>=1) y=b.bottom+gap; else clear=false;
+    }
+    const beside=!at.pond||y>at.pond.bottom||y+h<at.pond.top||(id==='r'?x>=at.pond.x:x+w<=at.pond.x);
+    if(x<EDGE||x+w>width-EDGE||!beside) clear=false;
+    // Mine and the across one, where the table is too small for them to lie
+    // between the open hands: beside it, mine at the bottom left, theirs at the
+    // top right.
+    if(rp&&rp.tv&&(id==='b'||id==='t')){
+      const side=id==='b'?'l':'r', out=id==='b'?-1:1, row=sides[side];
+      if(row&&row.inner.some(l=>[y,y+h].some(q=>out*((out>0?x+w:x)-lineX(l,q))>-2)))
+        return besideRow(side,{row:row.row},w,h,id==='b'?height:0,[...blocks,...taken])||{x,y,w,h,clear:false};
+    }
+    return {x,y,w,h,clear};
+  };
+  // The side plates first: the other two may have to go round them.
+  const placeSet=(set,zoom)=>{
+    const sides=Object.fromEntries(set.map(p=>[p.id,p.at])), done={};
+    for(const p of [...set].sort((a,b)=>!!b.at.row-!!a.at.row))
+      done[p.id]=placeOne(p,zoom,sides,Object.values(done).map(o=>({left:o.x,right:o.x+o.w,top:o.y,bottom:o.y+o.h})));
+    return set.map(p=>done[p.id]);
+  };
+  let zoom=plateScale();
+  const sets=[shown,['b','r','t','l'].filter(id=>plates.other[id]).map(id=>({id,at:plates.other[id]}))];
+  while(zoom>.75&&sets.some(s=>placeSet(s,zoom).some(p=>!p.clear))) zoom*=.95;
+  const spots=placeSet(shown,zoom);
+  css.setProperty('--np-zoom',zoom);
+  shown.forEach(({el},i)=>{
+    const o=spots[i];
+    el.style.setProperty('--t3x',(o.x+o.w/2).toFixed(1)+'px');
+    el.style.setProperty('--t3y',(o.y+o.h/2).toFixed(1)+'px');
+  });
+  placeTable3dButtons();
+}
+
 function setDiscardVolume(val){
   discardSfxVolume=(val/100)*2;
   if(discardGainNode) discardGainNode.gain.value=discardSfxVolume;
@@ -6475,7 +6666,8 @@ function getDiscardGainNode(){
   return discardGainNode;
 }
 
-function playDiscardSfx(){
+// from: seconds into the recording to start at.
+function playDiscardSfx(from=0){
   if(!discardSfxEnabled) return;
   const el=$('sfx-discard');
   if(!el) return;
@@ -6488,9 +6680,19 @@ function playDiscardSfx(){
     }
     if(getFxAudioCtx().ctx.state==='suspended') getFxAudioCtx().ctx.resume();
   }catch(e){}
-  el.currentTime=0;
+  el.currentTime=from;
   el.volume=1.0;
   el.play().catch(()=>{});
+}
+
+// The clack of a discard or a banked North, timed so it is heard as the tile touches down. The
+// recording opens with DISCARD_SFX_LEAD ms of silence, which is just when the
+// 2D drop lands (55% of PLACE_DROP_MS); the 3D throw takes longer, so there
+// the sound waits for the rest of the flight.
+const DISCARD_SFX_LEAD=190;
+function playDiscardLanding(){
+  const wait=isT3d()?table3d.flightMs()-DISCARD_SFX_LEAD:0;
+  if(wait>0) setTimeout(playDiscardSfx,wait); else playDiscardSfx();
 }
 
 // Reveal chime for the game-start roll call (see gameStartIntro) — a
@@ -6583,7 +6785,7 @@ function setVariant(v){
 }
 
 // Live readout of the current Match Settings picks — mode/player-count in
-// the header, other active rules right below it (see .lobby-rules-summary
+// the match bar, other active rules right below it (see #match-bar
 // in index.html) — since Game Mode/Players/Rules all moved into the
 // settings modal, without this there'd be no way to tell what you're about
 // to queue for. Skipped once a room exists: renderWaitingRules (below)
@@ -6614,9 +6816,10 @@ function updateSlotCount(){
 }
 
 // Rule variants — picked once in the lobby, sent with 'join' like gameMode.
-// chonbo defaults OFF (opt-in) unlike the others — it removes a safety
-// net (Tsumo/Ron become declarable before the server's confirmed they're
-// valid), not something a casual match should suddenly get by default.
+// chonbo (Tsumo/Ron become declarable before the server's confirmed they're
+// valid) has no toggle in Match Settings for now, so it stays OFF: a saved
+// 'on' from before is ignored (see the mj-rules restore) and so is one sent to
+// the server (server/index.js). Bringing it back means undoing all three.
 let rules={akaDora:true,kuitanAri:true,doubleRon:true,nagashiMangan:true,chonbo:false};
 
 // The room actually being played in — set from the server's 'joined' reply
@@ -6785,7 +6988,8 @@ function showWaiting(){
   $('wa').style.display='block';
   $('lobby-actions').style.display='none';
   $('lobby-inputs').style.display='none';
-  $('match-settings-link').style.display='none';
+  $('match-settings-link').style.display='none'; $('match-bar').disabled=true;
+  $('lobby-title').textContent='Waiting Room';
   $('rankings-icon-btn').style.display='none';
   renderWaitingRules();
   $('cdiv').textContent='Press Ready when you are set to start';
@@ -6983,7 +7187,7 @@ function updateSlots(seats){
       // as everywhere else); bots stay iconless here (no profile to draw
       // one from) — the difficulty label below is what identifies them.
       const iconHtml=p.isBot?'':`<span class="s-icon">${iconSvg(p.icon)}</span>`;
-      sl.innerHTML=`${iconHtml}<span class="sn">${p.name.slice(0,8)}</span>`;
+      sl.innerHTML=`${iconHtml}<span class="sn">${escHtml(p.name)}</span>`;
       if(p.isBot){
         const diff=p.difficulty||'normal';
         sl.classList.add('clickable-bot');
@@ -7041,6 +7245,7 @@ function pressReady(){
 // silently eats every click on the LOBBY screen too until that timer fires.
 function clearActiveBanners(){
   document.querySelectorAll('.cg-edge').forEach(el=>el.remove()); // pon/chi/kan/kita glow
+  handFx?.clear();
   clearRonSnatch();
   clearCutscene();
   const rs=$('rs-layer'); if(rs){ rs.innerHTML=''; rs.classList.remove('blocking'); }
@@ -7056,6 +7261,7 @@ function resetLobby(){
   hideRoundReady();
   setResume(null);
   mySeat=-1;inGame=false;selId=null;lastState=null;isReady=false;discarding=false;
+  table3d?.clear(); syncTable3d();
   pendingDiscardTileId=null;discardRetryArmed=false;suppressDiscardSfxOnce=false;clearTimeout(discardWatchdog);
   currentRoomRules=null;currentRoomMode=null;currentRoomNumPlayers=null;
   isPrivateRoomGame=false;isRoomHost=false;playAgainSeats=[];lastGameOverNames=null;
@@ -7064,7 +7270,8 @@ function resetLobby(){
   $('lobby-actions').style.display='flex';
   $('bfind').disabled=false;
   $('lobby-inputs').style.display='block';
-  $('match-settings-link').style.display='';
+  $('match-settings-link').style.display=''; $('match-bar').disabled=false;
+  $('lobby-title').textContent='Lobby';
   $('rankings-icon-btn').style.display='';
   updateMatchSummary();
   $('cdiv').textContent='';
@@ -7188,7 +7395,8 @@ function fitNameplateText(el){
   // unreadable. 7px is the real "still legible at a glance" floor this app
   // uses elsewhere (see .btag's own font floor) regardless of
   // which element's base size started the shrink.
-  const floor=Math.min(base,7);
+  // The 3D table scales the whole plate (plateScale); there it stops at 5px as shown.
+  const t3=isT3d(), floor=t3?Math.min(base,5/plateScale()):Math.min(base,7), step=t3?.5:1;
   let size=base,guard=0;
   // Checks height as well as width — .pname stays single-line (nowrap), so
   // only ever overflows sideways, but .ptitle now wraps to 2 lines
@@ -7200,8 +7408,8 @@ function fitNameplateText(el){
   // so this still shrinks it toward the floor first before falling back to
   // line-clamp's own ellipsis.
   const overflowing=()=>el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1;
-  while(overflowing()&&size>floor&&guard<20){
-    size-=1; el.style.fontSize=size+'px'; guard++;
+  while(overflowing()&&size>floor&&guard<40){
+    size-=step; el.style.fontSize=size+'px'; guard++;
   }
 }
 
@@ -7238,10 +7446,12 @@ function fitTitleText(el){
 // (below) fires once every requested font has actually finished loading,
 // so re-running the fit then closes that gap.
 function refitAllNameplates(){
+  plateSizes.clear();
   for(const id of ['b','t','l','r']){
     fitNameplateText($('pn'+id));
     fitTitleText($('pt'+id));
   }
+  if(table3dLayout&&isT3d()) placeTable3dOverlays(table3dLayout);
 }
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(refitAllNameplates);
 
@@ -7492,6 +7702,7 @@ function startGame(m){
   // only repopulates these when m.sanma is true, so a stale sanma game's banked
   // North tiles would otherwise stay on screen through a subsequent yonma game.
   ['kb','kt','kl','kr'].forEach(id=>{const el=$(id);if(el)el.innerHTML='';});
+  table3d?.clear(); syncTable3d();
   // Action bar (Tsumo/Riichi/discard/pon/chi/kan buttons) and any open
   // chi/riichi/ankan/declare picker are otherwise left showing whatever the
   // PREVIOUS game's last turn put up — drawActions() (called from
@@ -7515,7 +7726,7 @@ function startGame(m){
     for(let i=0;i<numSeats;i++){
       const abs=(mySeat+i)%numSeats,id=P[i];
       const ctrEl=$(ctrIds[id]);
-      if(ctrEl&&m.scores[abs]!==undefined) ctrEl.textContent=m.scores[abs].toLocaleString('en-US');
+      if(ctrEl&&m.scores[abs]!==undefined) ctrEl.textContent=m.scores[abs];
     }
   }
   // Show game mode in topbar
@@ -7673,65 +7884,225 @@ function setCtrTurn(m){
   if(back) ctrTurnAngle-=back;
   el.style.transform=`rotate(${ctrTurnAngle}deg)`;
 }
-function updateCenterPanel(m,prev){
-  // Server sends seatWinds[absIndex] = wind index (0=East..3=North).
-  if(m.seatWinds) setSeatWindsBy(abs=>m.seatWinds[abs]);
-  for(let i=0;i<numSeats;i++){
-    const abs=(mySeat+i)%numSeats;
-    $('ctr-s-'+P[i])?.parentElement.classList.toggle('cd-on',m.turn===abs);
-  }
-  setCtrTurn(m);
+// The gauge's full mark: the largest wall count seen this hand.
+function trackWallMax(m,prev){
   const wall=m.wallCount||0;
   if(!prev||wall>(prev.wallCount??-1)) cdWallMax=wall;
   cdWallMax=Math.max(cdWallMax,wall);
-  $('cd-arc')?.style.setProperty('--p',cdWallMax?(wall/cdWallMax*100).toFixed(1):0);
+}
+function updateCenterPanel(v){
+  // Server sends seatWinds[absIndex] = wind index (0=East..3=North).
+  if(v.seatWinds) setSeatWindsBy(abs=>v.seatWinds[abs]);
+  for(const s of v.seats) $('ctr-s-'+s.id)?.parentElement.classList.toggle('cd-on',s.active);
+  setCtrTurn(v);
+  $('cd-arc')?.style.setProperty('--p',v.wallMax?(v.wall/v.wallMax*100).toFixed(1):0);
 }
 
 // RENDER STATE — called every time a game_state message arrives (`m` = new
 // state, `prev` = the previous game_state, or undefined on the first call).
-// This is a full re-render, not a diff/patch — every seat's UI panel, hand,
-// discards, and melds are rebuilt from scratch each call. `prev` exists only
-// so specific bits of code below can detect "what just changed" (new pon/
-// chi/kan, new discard, new riichi) purely to decide which sound effect to
-// play; it's not used to skip any rendering work. Roughly in order: topbar
-// (wind/round/wall count/honba) -> dora -> per-seat scores/wind/turn
-// indicator -> my hand -> opponent hands (face-down count only) -> discard
-// piles -> meld sfx-diffing -> discard piles for real -> action buttons
-// (drawActions, called at the very end once all the above state is settled).
+// Four steps, so a second table renderer (3D) can take over the drawing
+// without copying any game logic:
+//   1. buildTableView — works out WHAT the table shows and what just changed,
+//      as plain data. Touches no DOM.
+//   2. syncSelection / scheduleRiichiAutoDiscard / playStateSfx — turn logic
+//      and sounds, the same whatever draws the table.
+//   3. draw2D / draw3D — draw that view as a table. The only steps that know
+//      how it looks. 3D is table3d.js (see syncTable3d).
+//   4. drawActions    — the action buttons.
+// `prev` only ever answers "what just changed" (sounds, placement
+// animations); passing the same state twice redraws silently.
 function renderState(m, prev){
   // Hide loading overlay on first state
   const loader=$('game-loading');
   if(loader) loader.style.display='none';
+  syncTable3d();
+  trackWallMax(m,prev);
+  const v=buildTableView(m,prev);
+  syncSelection(v);
+  scheduleRiichiAutoDiscard(m);
+  playStateSfx(v);
+  draw2D(v);
+  draw3D(v,!prev||prev===m);
+  drawActions(m);
+}
 
-  const windChar=['東','南','西','北'];
-  const dispWind=m.displayWind||m.roundWind||1;
-  const dispRound=m.displayRound||m.round||1;
-  $('cw-wind').textContent = windChar[dispWind-1];
-  $('cw-kyoku').textContent = dispRound;
+// The table as plain data, from my seat. Reads the seat globals
+// (mySeat/numSeats/P), so call it synchronously (see rpAsSeat).
+//   seats[]   in screen order from me (P): {abs,id,isMe,active,score,riichi,
+//             skin,handSize,open,drew,discards[],melds[],kita[]}
+//   hand      my own tiles: {tiles,drawTile,drawnNew,interactive,riichi,marks}
+//   *.isNew   placed since the last state, so it should animate in. Always
+//             false without a `prev` (first state, reconnect).
+//   sounds[]  what to play, in order: {call:'pon',seat} or {discard:true}
+function buildTableView(m,prev){
+  const seats=[];
+  for(let i=0;i<numSeats;i++){
+    const abs=(mySeat+i)%numSeats, isMe=i===0;
+    const handSize=m.oppHandSizes?.[abs], prevSize=prev?.oppHandSizes?.[abs];
+    // New tiles are matched by id, not by count, since a called tile leaves
+    // the pile (room.js filters it out) and a count diff would then miss the
+    // next discard.
+    const fresh=(now,before)=>{
+      const ids=new Set((before||[]).map(t=>t.id));
+      return (now||[]).map(t=>({tile:t,isNew:!!prev&&!ids.has(t.id)}));
+    };
+    // A meld is new if its index wasn't there last state (melds only ever
+    // append within a hand); a pon at the same index turning into a kakan
+    // is just an added 4th tile, not a new meld.
+    const prevMelds=isMe?prev?.myMelds:prev?.melds?.[abs];
+    const melds=((isMe?m.myMelds:m.melds?.[abs])||[]).map((meld,idx)=>{
+      const was=prevMelds?.[idx];
+      return {meld,isNew:!!prev&&!was,addedTile:meld.kanType==='kakan'&&!!was&&was.kanType!=='kakan'};
+    });
+    seats.push({abs,id:P[i],isMe,active:m.turn===abs,score:m.scores?.[abs],riichi:!!m.riichi?.[abs],
+      skin:m.seatNameplateSkins?.[abs],
+      // Concealed tile count (opponents only). `drew`: it grew since the last
+      // state — a kan's replacement tile included.
+      // open: their tiles, face up (replays only).
+      handSize:isMe?null:handSize,open:m.openHands?.[abs]||null,drew:!isMe&&prevSize!=null&&handSize>prevSize,
+      discards:fresh(m.discards?.[abs],prev?.discards?.[abs]),
+      melds,kita:fresh(m.kita?.[abs],prev?.kita?.[abs])});
+  }
+  const drawTile=m.drawTile||null, dora=m.dora||[];
+  return {
+    seats,turn:m.turn,seatWinds:m.seatWinds,
+    wind:m.displayWind||m.roundWind||1,round:m.displayRound||m.round||1,
+    wall:m.wallCount||0,wallMax:cdWallMax,honba:m.honba||0,riichiSticks:m.riichiSticks||0,
+    // A newly revealed (kan) dora: indices only grow within a hand, so "past
+    // the last state's count" is new; the first indicator of a hand never
+    // counts (prev is the previous hand, with at least as many).
+    dora:dora.map((tile,i)=>({tile,isNew:!!prev&&i>=(prev.dora||[]).length})),
+    myTurn:m.turn===mySeat,reacting:!!m.pending?.isForMe,
+    hand:{tiles:m.myHand||[],drawTile,
+      drawnNew:!!drawTile&&!!prev&&prev.drawTile?.id!==drawTile.id,
+      // The hand stays selectable (hover-lift, tap-to-highlight) even when
+      // it's not our turn — only the discard itself is gated (see clickTile /
+      // canDiscardNow). Riichi still locks the hand entirely.
+      riichi:!!m.riichi?.[mySeat],interactive:!m.riichi?.[mySeat],
+      marks:m.marks||null},   // {tileId:'you'|'best'}, replays only
+    showKita:!!(m.sanma&&m.kita),
+    // With rules.chonbo on, these hints would defeat the point of the rule —
+    // furiten in particular would tell the player in advance that a ron
+    // attempt is unsafe, removing the actual risk the rule exists to
+    // introduce. Suppressed outright rather than left accurate, since
+    // chonbo is meant to make the player track their own hand the way a
+    // real physical game would require.
+    // Furiten in this ruleset only ever happens WHILE tenpai (see
+    // .status-dot's own comment in style.css) — checked first so it takes
+    // priority over the plain tenpai state rather than the two competing.
+    // Riichi still suppresses the plain-tenpai case (redundant once you're
+    // locked into a declared wait) but NOT furiten — that's still critical
+    // to know mid-riichi, same as the old furiten-badge never suppressed it.
+    status:m.chonbo?'':m.furiten?'furiten':m.waits?.length>0&&!m.riichi?.[mySeat]?'tenpai':'',
+    sounds:stateSounds(m,prev),
+  };
+}
+
+// What to play for the change from `prev` to `m` (see playStateSfx).
+function stateSounds(m,prev){
+  const out=[], total=lists=>(lists||[]).reduce((n,l)=>n+(l?.length||0),0);
+  if(total(m.discards)>total(prev?.discards)) out.push({discard:true});
+  // Calls — did anyone's meld count of this type go up? Mine first.
+  for(const [type,call] of [['pon','pon'],['chi','chii'],['kan','kan']]){
+    const count=ms=>(ms||[]).filter(ml=>ml?.type===type).length;
+    if(count(m.myMelds)>count(prev?.myMelds)) out.push({call,seat:mySeat});
+    else if(count((m.melds||[]).flat())>count((prev?.melds||[]).flat())){
+      const seat=m.melds.findIndex((ms,i)=>i!==mySeat&&count(ms)>count(prev?.melds?.[i]));
+      out.push({call,seat:seat>=0?seat:null});
+    }
+  }
+  // Kita (sanma only) — one seat's banked-tile count went up
+  if(m.sanma&&m.kita&&total(m.kita)>total(prev?.kita)){
+    const seat=m.kita.findIndex((arr,i)=>(arr?.length||0)>(prev?.kita?.[i]?.length||0));
+    out.push({call:'kita',seat:seat>=0?seat:null});
+  }
+  const on=a=>(a||[]).filter(Boolean).length;
+  if(on(m.riichi)>on(prev?.riichi)){
+    const seat=m.riichi.findIndex((x,i)=>x&&!prev?.riichi?.[i]);
+    out.push({call:on(m.doubleRiichi)>on(prev?.doubleRiichi)?'double-riichi':'riichi',seat:seat>=0?seat:null});
+  }
+  return out;
+}
+function playStateSfx(v){
+  // suppressDiscardSfxOnce: optimisticDiscard already played the click for
+  // the player's own just-sent discard — don't play it a second time when
+  // that discard's authoritative game_state lands. Released either way: no
+  // new discard here means that one was a no-op/rejected.
+  const muted=suppressDiscardSfxOnce; suppressDiscardSfxOnce=false;
+  for(const s of v.sounds){
+    if(s.discard){ if(!muted) playDiscardLanding(); continue; }
+    playSfx('sfx-'+s.call,s.seat);
+    if(s.call==='kita') playDiscardLanding();   // the North is set down just like a discard
+  }
+}
+
+// Keeps selId pointing at a tile I can still act on.
+function syncSelection(v){
+  const {tiles,drawTile,riichi}=v.hand;
+  // Clear selId if selected tile no longer in hand (e.g. after meld)
+  if(selId!=null&&selId!==drawTile?.id&&!tiles.some(t=>t.id===selId)) selId=null;
+  // Auto-select draw tile when in riichi, so the DISCARD button is
+  // immediately available without an extra tap, which matters once chonbo
+  // disables the auto-discard timer (below) and a manual discard becomes the
+  // only way to pass.
+  if(drawTile&&v.myTurn&&riichi) selId=drawTile.id;
+}
+
+// Auto-discard after riichi — unless tsumo/ankan/kyuushu/kita is
+// available. canKita is included since it's still legal mid-riichi
+// (see _kita's comment in room.js) — without this check, drawing a
+// North tile while in riichi would get auto-discarded before the
+// player ever saw the KITA button, silently forfeiting a free han.
+// Also skipped whenever canAttemptTsumo is set (chonbo only): with
+// chonbo on, the server never confirms whether this draw is actually a
+// win (canTsumo alone can't be used to gate this — see the tsumo/ron
+// hint removal elsewhere), so if this timer kept auto-discarding every
+// *non*-winning draw while only holding off on the winning one, the
+// presence/absence of the auto-discard itself would silently tell the
+// player which draw won — exactly the hint chonbo is meant to remove.
+// Skipping it unconditionally under chonbo means the player must
+// always manually choose Declare vs. Discard, so timing reveals nothing.
+function scheduleRiichiAutoDiscard(m){
+  if(!m.drawTile||m.turn!==mySeat||!m.riichi?.[mySeat]) return;
+  if(m.canTsumo||m.canAttemptTsumo||m.canAnkan?.length||m.canKyuushu||m.canKita?.length) return;
+  setTimeout(()=>{
+    // Same one-shot `discarding` latch clickTile/the DISCARD button use
+    // (see clickTile's comment) — without it, a manual tap landing in
+    // this same 600ms window wasn't blocked at all (this timer never
+    // set the flag), so it could fire its own extra 'discard' for
+    // whatever tile happened to be selected at that moment.
+    if(lastState===m && !discarding){ sendDiscardAction(m.drawTile.id); }
+  }, 600);
+}
+
+// Draws a table view (buildTableView) as the 2D table. A full re-render, not
+// a diff/patch — every seat's UI panel, hand, discards, and melds are rebuilt
+// from scratch each call. Roughly in order: topbar (wind/round/wall
+// count/honba) -> dora -> per-seat scores/turn indicator -> my hand ->
+// opponent hands (face-down count only) -> discard piles -> melds -> kita ->
+// furiten/tenpai dot.
+function draw2D(v){
+  $('cw-wind').textContent = ['東','南','西','北'][v.wind-1];
+  $('cw-kyoku').textContent = v.round;
   $('ci').textContent = '';
-  $('cwl').innerHTML=`${m.wallCount??0}<span class="cwl-unit">tiles</span>`;
-  updateCenterPanel(m,prev);
-  const h=m.honba||0,rs=m.riichiSticks||0;
-  const riichiCountEl=$('stick-riichi-count'); if(riichiCountEl) riichiCountEl.textContent=rs;
-  const honbaCountEl=$('stick-honba-count'); if(honbaCountEl) honbaCountEl.textContent=h;
+  $('cwl').innerHTML=`${v.wall}<span class="cwl-unit">tiles</span>`;
+  updateCenterPanel(v);
+  const riichiCountEl=$('stick-riichi-count'); if(riichiCountEl) riichiCountEl.textContent=v.riichiSticks;
+  const honbaCountEl=$('stick-honba-count'); if(honbaCountEl) honbaCountEl.textContent=v.honba;
 
   // Dora
   // Fill up to 5 fixed dora slots
   for(let di=0;di<5;di++){
     const slot=$('dora-slot-'+di);
     if(!slot) continue;
-    const d=(m.dora||[])[di];
-    if(d){
+    const d=v.dora[di];
+    if(d?.tile){
       slot.innerHTML='';slot.className='dora-slot filled';
-      const dEl=mkElDora(d);
+      const dEl=mkElDora(d.tile);
       slot.appendChild(dEl);
-      // A newly revealed (kan) dora indicator flips face-up and its slot
-      // flashes gold. Indices only grow within a hand, so "past the last
-      // state's count" is new; the first indicator of a hand never counts
-      // (prev is the previous hand, with at least as many).
-      const isNew=!!prev&&di>=(prev.dora||[]).length;
-      animatePlaced(dEl,'dora'+di,'dora-flip',DORA_FLIP_MS,isNew);
-      animatePlaced(slot,'dora'+di,'dora-new',DORA_GLOW_MS,isNew);
+      // A newly revealed dora flips face-up and its slot flashes gold.
+      animatePlaced(dEl,'dora'+di,'dora-flip',DORA_FLIP_MS,d.isNew);
+      animatePlaced(slot,'dora'+di,'dora-new',DORA_GLOW_MS,d.isNew);
     } else {
       slot.innerHTML='';slot.className='dora-slot';
     }
@@ -7739,96 +8110,53 @@ function renderState(m, prev){
   $('dora-panel').style.display='flex';
 
   // Scores in centre panel (compass layout: b=bottom=me, t=top, l=left, r=right)
-  // P = ['b','r','t','l'] (or ['b','r','l'] in sanma), indexed by (abs - mySeat + numSeats) % numSeats
-  const ctrIds={b:'ctr-s-b',r:'ctr-s-r',t:'ctr-s-t',l:'ctr-s-l'};
-  const windLabels=['東','南','西','北'];
-  for(let i=0;i<numSeats;i++){
-    const abs=(mySeat+i)%numSeats,id=P[i];
-    if(m.scores?.[abs]!==undefined){
-      const ctrEl=$(ctrIds[id]);
-      if(ctrEl) ctrEl.textContent=m.scores[abs].toLocaleString('en-US');
+  for(const s of v.seats){
+    if(s.score!==undefined){
+      const ctrEl=$('ctr-s-'+s.id);
+      if(ctrEl) ctrEl.textContent=s.score;
     }
-    $('np'+id).classList.toggle('active',m.turn===abs);
-    if(m.riichi?.[abs]) $('rs'+id).style.display='block';
+    $('np'+s.id).classList.toggle('active',s.active);
+    if(s.riichi) $('rs'+s.id).style.display='block';
     // Re-applies nameplate skin from THIS state tick's seatNameplateSkins
     // (already sent every game_state — see room.js) — startGame's own
     // game_start values are only a starting point; this is what makes a
     // mid-hand equip (see equip_nameplate in index.js) actually show up for
     // opponents without waiting for the next hand. Skipped for my own seat
-    // (abs===mySeat) — self already reflects the equip instantly via
-    // applyNameplateSkin, and seatNameplateSkins is keyed the same for
-    // every seat so there's nothing this would add for my own.
-    if(abs!==mySeat && m.seatNameplateSkins?.[abs]!==undefined){
-      applyNameplateSkinClass($('np'+id),m.seatNameplateSkins[abs]);
-    }
+    // — self already reflects the equip instantly via applyNameplateSkin,
+    // and seatNameplateSkins is keyed the same for every seat so there's
+    // nothing this would add for my own.
+    if(!s.isMe&&s.skin!==undefined) applyNameplateSkinClass($('np'+s.id),s.skin);
   }
 
   // Status bar
-  const mine=m.turn===mySeat,react=m.pending?.isForMe;
   const si=$('tst');
-  si.className=m.turn===mySeat||react?'tb-st my':'tb-st';
-  si.textContent=($('pn'+pid(m.turn))?.textContent||'—')+"'s turn";
+  si.className=v.myTurn||v.reacting?'tb-st my':'tb-st';
+  si.textContent=($('pn'+pid(v.turn))?.textContent||'—')+"'s turn";
 
   // My hand — server sends mainHand (13 tiles) and drawTile separately
   const hc=$('hdb');hc.innerHTML='';
-  const mainHand=m.myHand||[];
-  const drawTile=m.drawTile||null;
-  // Clear selId if selected tile no longer in hand (e.g. after meld)
-  const allTileIds=new Set([...mainHand.map(t=>t.id),...(drawTile?[drawTile.id]:[])]);
-  if(selId!=null&&!allTileIds.has(selId)) selId=null;
+  const {tiles:mainHand,drawTile,interactive}=v.hand;
   const root=document.documentElement;
   const tw=parseInt(root.style.getPropertyValue('--tlg-w'))||40;
   const th=parseInt(root.style.getPropertyValue('--tlg-h'))||56;
-  // The hand stays selectable (hover-lift, tap-to-highlight) even when it's
-  // not our turn — only the discard itself is gated (see clickTile /
-  // canDiscardNow). Riichi still locks the hand entirely.
-  const handInteractive=!m.riichi?.[mySeat];
   mainHand.forEach(t=>{
     const el=mkEl(t,'tlg',tw,th);
-    if(handInteractive) el.classList.add('play');
+    if(interactive) el.classList.add('play');
     if(t.id===selId) el.classList.add('sel');
     el.dataset.tid=t.id;
-    if(handInteractive) el.onclick=()=>clickTile(t.id);
+    if(interactive) el.onclick=()=>clickTile(t.id);
     hc.appendChild(el);
   });
-  if(drawTile&&mine){
+  if(drawTile&&v.myTurn){
     // Separator gap between main hand and draw tile
     const sep=document.createElement('div');sep.className='draw-sep';hc.appendChild(sep);
     const el=mkEl(drawTile,'tlg',tw,th);
     el.classList.add('play','drw');
     el.dataset.tid=drawTile.id;
     el.onclick=()=>clickTile(drawTile.id);
-    // Auto-select draw tile when in riichi — also sets selId (not just the
-    // CSS class) so the DISCARD button is immediately available without an
-    // extra tap, which matters once chonbo disables the auto-discard timer
-    // below and a manual discard becomes the only way to pass.
-    if(m.riichi?.[mySeat]){ el.classList.add('sel'); selId=drawTile.id; }
+    if(v.hand.riichi) el.classList.add('sel'); // auto-selected (see syncSelection)
     hc.appendChild(el);
-    animatePlaced(el,'w'+drawTile.id,'tile-draw',PLACE_DRAW_MS,!!prev&&prev.drawTile?.id!==drawTile.id);
-    // Auto-discard after riichi — unless tsumo/ankan/kyuushu/kita is
-    // available. canKita is included since it's still legal mid-riichi
-    // (see _kita's comment in room.js) — without this check, drawing a
-    // North tile while in riichi would get auto-discarded before the
-    // player ever saw the KITA button, silently forfeiting a free han.
-    // Also skipped whenever canAttemptTsumo is set (chonbo only): with
-    // chonbo on, the server never confirms whether this draw is actually a
-    // win (canTsumo alone can't be used to gate this — see the tsumo/ron
-    // hint removal elsewhere), so if this timer kept auto-discarding every
-    // *non*-winning draw while only holding off on the winning one, the
-    // presence/absence of the auto-discard itself would silently tell the
-    // player which draw won — exactly the hint chonbo is meant to remove.
-    // Skipping it unconditionally under chonbo means the player must
-    // always manually choose Declare vs. Discard, so timing reveals nothing.
-    if(m.riichi?.[mySeat] && !m.canTsumo && !m.canAttemptTsumo && !(m.canAnkan?.length) && !m.canKyuushu && !(m.canKita?.length)){
-      setTimeout(()=>{
-        // Same one-shot `discarding` latch clickTile/the DISCARD button use
-        // (see clickTile's comment) — without it, a manual tap landing in
-        // this same 600ms window wasn't blocked at all (this timer never
-        // set the flag), so it could fire its own extra 'discard' for
-        // whatever tile happened to be selected at that moment.
-        if(lastState===m && !discarding){ sendDiscardAction(drawTile.id); }
-      }, 600);
-    }
+    animatePlaced(el,'w'+drawTile.id,'tile-draw',PLACE_DRAW_MS,v.hand.drawnNew);
   }
 
   // Keep the magnifier (if open) showing the same hand/selection as the
@@ -7840,108 +8168,29 @@ function renderState(m, prev){
   // Opponent hands — back tiles
   // top: rot180. left/right: now column-layout rotated in CSS, tiles horizontal
   // (sanma has no 'top'/toimen opponent — P.slice(1) is just ['r','l'] there)
-  P.slice(1).map((id,idx)=>[idx+1,id]).forEach(([i,id])=>{
-    const abs=(mySeat+i)%numSeats;
-    const hd=$('hd'+id);
-    if(!hd) return;
+  for(const s of v.seats){
+    if(s.isMe) continue;
+    const hd=$('hd'+s.id);
+    if(!hd) continue;
     hd.innerHTML='';
-    const cnt=m.oppHandSizes?.[abs];
-    if(cnt==null||cnt<=0) return;
+    const cnt=s.handSize;
+    if(cnt==null||cnt<=0) continue;
     for(let j=0;j<Math.min(cnt,16);j++){
       const b=document.createElement('div');
       b.className='tile tsm';
       hd.appendChild(b);
     }
-    // A draw (hand grew since the last state — a kan's replacement tile
-    // included) animates the tile at the owner's right-hand end.
-    const prevCnt=prev?.oppHandSizes?.[abs];
-    const key='w'+abs+'-'+m.wallCount+'-'+cnt;
-    if((prevCnt!=null&&cnt>prevCnt)||placeAnims.has(key))
-      animatePlaced(handRightEnd(hd,id),key,'tile-draw',PLACE_DRAW_MS,prevCnt!=null&&cnt>prevCnt);
-  });
+    // A draw animates the tile at the owner's right-hand end.
+    const key='w'+s.abs+'-'+v.wall+'-'+cnt;
+    if(s.drew||placeAnims.has(key))
+      animatePlaced(handRightEnd(hd,s.id),key,'tile-draw',PLACE_DRAW_MS,s.drew);
+  }
 
   // Discards — 6 tiles per row, riichi tile rotated 90° from player's perspective
-  const dzMap={b:'dzb',r:'dzr',t:'dzt',l:'dzl'};
-  // Count total discards before re-render to detect new discard from any player
-  let prevDiscardCount=0;
-  if(prev?.discards) prev.discards.forEach(d=>{ prevDiscardCount+=(d?.length||0); });
-  let newDiscardCount=0;
-  if(m.discards) m.discards.forEach(d=>{ newDiscardCount+=(d?.length||0); });
-  // suppressDiscardSfxOnce: optimisticDiscard already played the click for
-  // the player's own just-sent discard — don't play it a second time when
-  // that discard's authoritative game_state lands.
-  if(newDiscardCount>prevDiscardCount){
-    if(suppressDiscardSfxOnce) suppressDiscardSfxOnce=false;
-    else playDiscardSfx();
-  } else if(suppressDiscardSfxOnce){
-    suppressDiscardSfxOnce=false; // discard was a no-op/rejected — release the guard
-  }
-
-  // Detect new pon — check if main player's melds changed
-  const prevMyPon=(prev?.myMelds||[]).filter(mel=>mel?.type==='pon').length;
-  const newMyPon=(m.myMelds||[]).filter(mel=>mel?.type==='pon').length;
-  const prevOppPon=(prev?.melds||[]).flat().filter(mel=>mel?.type==='pon').length;
-  const newOppPon=(m.melds||[]).flat().filter(mel=>mel?.type==='pon').length;
-  const allMelds=[...(m.melds?.flat()||[]),...(m.myMelds||[])];
-  if(newMyPon>prevMyPon) playSfx('sfx-pon',mySeat);
-  else if(newOppPon>prevOppPon){
-    const seat=m.melds?.findIndex((ms,i)=>i!==mySeat&&(ms?.filter(ml=>ml?.type==='pon').length||0)>(prev?.melds?.[i]?.filter(ml=>ml?.type==='pon').length||0));
-    playSfx('sfx-pon',seat>=0?seat:null);
-  }
-
-  // Chi
-  const prevMyChi=(prev?.myMelds||[]).filter(mel=>mel?.type==='chi').length;
-  const newMyChi=(m.myMelds||[]).filter(mel=>mel?.type==='chi').length;
-  const prevOppChi=(prev?.melds||[]).flat().filter(mel=>mel?.type==='chi').length;
-  const newOppChi=(m.melds||[]).flat().filter(mel=>mel?.type==='chi').length;
-  if(newMyChi>prevMyChi) playSfx('sfx-chii',mySeat);
-  else if(newOppChi>prevOppChi){
-    const seat=m.melds?.findIndex((ms,i)=>i!==mySeat&&(ms?.filter(ml=>ml?.type==='chi').length||0)>(prev?.melds?.[i]?.filter(ml=>ml?.type==='chi').length||0));
-    playSfx('sfx-chii',seat>=0?seat:null);
-  }
-
-  // Kan
-  const prevMyKan=(prev?.myMelds||[]).filter(mel=>mel?.type==='kan').length;
-  const newMyKan=(m.myMelds||[]).filter(mel=>mel?.type==='kan').length;
-  const prevOppKan=(prev?.melds||[]).flat().filter(mel=>mel?.type==='kan').length;
-  const newOppKan=(m.melds||[]).flat().filter(mel=>mel?.type==='kan').length;
-  if(newMyKan>prevMyKan) playSfx('sfx-kan',mySeat);
-  else if(newOppKan>prevOppKan){
-    const seat=m.melds?.findIndex((ms,i)=>i!==mySeat&&(ms?.filter(ml=>ml?.type==='kan').length||0)>(prev?.melds?.[i]?.filter(ml=>ml?.type==='kan').length||0));
-    playSfx('sfx-kan',seat>=0?seat:null);
-  }
-
-  // Kita (sanma only) — one seat's banked-tile count went up
-  if(m.sanma&&m.kita){
-    const prevKitaTotal=(prev?.kita||[]).reduce((n,arr)=>n+(arr?.length||0),0);
-    const newKitaTotal=m.kita.reduce((n,arr)=>n+(arr?.length||0),0);
-    if(newKitaTotal>prevKitaTotal){
-      const seat=m.kita.findIndex((arr,i)=>(arr?.length||0)>(prev?.kita?.[i]?.length||0));
-      playSfx('sfx-kita',seat>=0?seat:null);
-    }
-  }
-
-  // Riichi
-  const prevRiichiCount=(prev?.riichi||[]).filter(Boolean).length;
-  const newRiichiCount=(m.riichi||[]).filter(Boolean).length;
-  if(newRiichiCount>prevRiichiCount){
-    const riichiSeat=(m.riichi||[]).findIndex((v,i)=>v&&!prev?.riichi?.[i]);
-    const prevDblCount=(prev?.doubleRiichi||[]).filter(Boolean).length;
-    const newDblCount=(m.doubleRiichi||[]).filter(Boolean).length;
-    if(newDblCount>prevDblCount) playSfx('sfx-double-riichi',riichiSeat>=0?riichiSeat:null);
-    else playSfx('sfx-riichi',riichiSeat>=0?riichiSeat:null);
-  }
-  for(let i=0;i<numSeats;i++){
-    const abs=(mySeat+i)%numSeats,id=P[i];
-    const dz=$(dzMap[id]);dz.innerHTML='';
-    const tiles=m.discards?.[abs]||[];
-    // A tile is newly placed if it wasn't in this seat's pile last state —
-    // matched by id, not by count, since a called tile leaves the pile
-    // (room.js filters it out) and a count diff would then miss the next
-    // discard. No `prev` (first state / reconnect) → nothing animates.
-    const prevIds=new Set((prev?.discards?.[abs]||[]).map(t=>t.id));
+  for(const s of v.seats){
+    const dz=$('dz'+s.id);dz.innerHTML='';
     let row=null;
-    tiles.forEach((t,idx)=>{
+    s.discards.forEach(({tile:t,isNew},idx)=>{
       if(idx%6===0){
         row=document.createElement('div');
         row.className='dz-row';
@@ -7954,51 +8203,34 @@ function renderState(m, prev){
         // CSS class handles the rotation; margin compensates for size change
         el.classList.add('dz-riichi');
       }
-      animatePlaced(el,'d'+t.id,'tile-drop',PLACE_DROP_MS,!!prev&&!prevIds.has(t.id));
+      animatePlaced(el,'d'+t.id,'tile-drop',PLACE_DROP_MS,isNew);
       row.appendChild(el);
     });
     layoutPond(dz);
-    fitDiscardZone(dz,id);
+    fitDiscardZone(dz,s.id);
   }
 
-  // My melds (bottom) — anchor bottom-right, first meld rightmost, grows leftward
-  // A meld is new if its index wasn't there last state (melds only ever
-  // append within a hand); a pon at the same index turning into a kakan
-  // drops just the added 4th tile instead of re-sliding the whole group.
-  const animateMeld=(g,meld,prevMeld,seat,idx)=>{
-    animatePlaced(g,'m'+seat+'-'+idx,'meld-slide',PLACE_SLIDE_MS,!!prev&&!prevMeld);
-    if(meld.kanType==='kakan'){
-      animatePlaced(g.querySelector('.kakan-add'),'k'+seat+'-'+idx,'tile-drop',PLACE_DROP_MS,!!prevMeld&&prevMeld.kanType!=='kakan');
-    }
-  };
-  const ml=$('mlb');ml.innerHTML='';
-  (m.myMelds||[]).forEach((meld,idx)=>{
-    const g=document.createElement('div');g.className='mg';
-    renderMeld(g, meld, mySeat);
-    animateMeld(g,meld,prev?.myMelds?.[idx],mySeat,idx);
-    ml.prepend(g);
-  });
-  // Opponent melds
-  P.slice(1).map((id,idx)=>[idx+1,id]).forEach(([i,id])=>{
-    const abs=(mySeat+i)%numSeats;
-    const ml2=$('ml'+id);
-    if(!ml2) return;
-    ml2.innerHTML='';
-    const melds=m.melds?.[abs]||[];
-    melds.forEach((meld,idx)=>{
+  // Melds. Each seat's row is anchored at its owner's right-hand corner with
+  // the first meld outermost, so later ones go in front of it in the DOM.
+  // No extra flip needed for opponents — renderMeld's dir is computed against
+  // the meld owner's own kamicha/shimocha regardless of which screen
+  // position they're rendered at, and each opponent container's CSS
+  // rotation (.ml-t 180°, .ml-l 90°, .ml-r -90°) already carries that
+  // row to the correct on-screen position on its own (see renderMeld).
+  for(const s of v.seats){
+    const ml=$('ml'+s.id);
+    if(!ml) continue;
+    ml.innerHTML='';
+    s.melds.forEach(({meld,isNew,addedTile},idx)=>{
       const g=document.createElement('div');g.className='mg';
-      // No extra flip needed here — renderMeld's dir is computed against
-      // the meld owner's own kamicha/shimocha regardless of which screen
-      // position they're rendered at, and each opponent container's CSS
-      // rotation (.ml-t 180°, .ml-l 90°, .ml-r -90°) already carries that
-      // row to the correct on-screen position on its own (see renderMeld).
-      renderMeld(g, meld, abs);
-      animateMeld(g,meld,prev?.melds?.[abs]?.[idx],abs,idx);
-      if(id==='t') ml2.prepend(g); // top: anchor top-left, first meld leftmost, grows right
-      else if(id==='l') ml2.prepend(g); // left: anchor bottom-left, first meld at bottom, grows up
-      else ml2.prepend(g);          // right: anchor top-right, first meld at top, grows down
+      renderMeld(g, meld, s.abs);
+      animatePlaced(g,'m'+s.abs+'-'+idx,'meld-slide',PLACE_SLIDE_MS,isNew);
+      // A pon turned kakan drops just the added 4th tile.
+      if(meld.kanType==='kakan')
+        animatePlaced(g.querySelector('.kakan-add'),'k'+s.abs+'-'+idx,'tile-drop',PLACE_DROP_MS,addedTile);
+      ml.prepend(g);
     });
-  });
+  }
 
   // Kita (sanma only) — banked North tiles, shown face-up in their own
   // strip (.kita-strip, id 'k'+seat) rather than mixed into the meld row,
@@ -8006,38 +8238,19 @@ function renderState(m, prev){
   // mixing them in made the meld row harder to read at a glance. Tiles are
   // appended oldest-first; .kita-strip in style.css rotates each seat's
   // strip to face that seat so the order reads oldest→newest from there.
-  if(m.sanma&&m.kita){
-    for(let i=0;i<numSeats;i++){
-      const abs=(mySeat+i)%numSeats,id=P[i];
-      const kEl=$('k'+id); if(!kEl) continue;
-      kEl.innerHTML='';
-      const prevKita=new Set((prev?.kita?.[abs]||[]).map(t=>t.id));
-      for(const t of(m.kita[abs]||[])){
-        const g=document.createElement('div');g.className='mg';
-        g.appendChild(mkElMd(t));
-        animatePlaced(g,'n'+t.id,'tile-drop',PLACE_DROP_MS,!!prev&&!prevKita.has(t.id));
-        kEl.appendChild(g);
-      }
+  if(v.showKita) for(const s of v.seats){
+    const kEl=$('k'+s.id); if(!kEl) continue;
+    kEl.innerHTML='';
+    for(const {tile:t,isNew} of s.kita){
+      const g=document.createElement('div');g.className='mg';
+      g.appendChild(mkElMd(t));
+      animatePlaced(g,'n'+t.id,'tile-drop',PLACE_DROP_MS,isNew);
+      kEl.appendChild(g);
     }
   }
 
-  // With rules.chonbo on, these hints would defeat the point of the rule —
-  // furiten in particular would tell the player in advance that a ron
-  // attempt is unsafe, removing the actual risk the rule exists to
-  // introduce. Suppressed outright rather than left accurate, since
-  // chonbo is meant to make the player track their own hand the way a
-  // real physical game would require.
-  // Furiten in this ruleset only ever happens WHILE tenpai (see
-  // .status-dot's own comment in style.css) — checked first so it takes
-  // priority over the plain tenpai state rather than the two competing.
-  // Riichi still suppresses the plain-tenpai case (redundant once you're
-  // locked into a declared wait) but NOT furiten — that's still critical
-  // to know mid-riichi, same as the old furiten-badge never suppressed it.
-  const dot=$('statusdot-b');
-  if(!m.chonbo&&m.furiten) dot.className='status-dot furiten';
-  else if(!m.chonbo&&m.waits?.length>0&&!m.riichi?.[mySeat]) dot.className='status-dot tenpai';
-  else dot.className='status-dot';
-  drawActions(m);
+  // Furiten/tenpai dot (see `status` in buildTableView)
+  $('statusdot-b').className='status-dot'+(v.status?' '+v.status:'');
 }
 
 // Pending recovery timer for the LAST discard sent — see sendDiscardAction.
@@ -8088,9 +8301,16 @@ function optimisticDiscard(tileId){
   }
   const bar=$('actbar'); if(bar){ bar.innerHTML=''; bar.classList.remove('visible'); }
   ['chi-picker','riichi-picker','ankan-picker','declare-picker'].forEach(id=>$(id)?.remove());
+  if(isT3d()){
+    const s=lastState, mine=t=>t&&t.id!==tileId;
+    const v=buildTableView({...s,myHand:(s.myHand||[]).filter(mine),drawTile:mine(s.drawTile)?s.drawTile:null,
+      discards:s.discards.map((d,i)=>i===mySeat?[...d,tileObj]:d)},s);
+    v.hand.interactive=false;
+    draw3D(v,false);
+  }
   $('npb')?.classList.remove('active');
   const si=$('tst'); if(si) si.className='tb-st';
-  if(discardSfxEnabled){ playDiscardSfx(); suppressDiscardSfxOnce=true; }
+  if(discardSfxEnabled){ playDiscardLanding(); suppressDiscardSfxOnce=true; }
 }
 
 // Sends a discard action, renders it optimistically, and arms a recovery
@@ -8156,6 +8376,7 @@ function clickTile(id){
     });
     drawActions(lastState);
   }
+  if(isT3d()) table3d.select(selId);
 }
 
 // ── Magnifier ────────────────────────────────────────────────────────────────
@@ -8577,7 +8798,7 @@ function drawActions(m){
 // turn/reaction — so it's always measuring the CURRENT nameplate width,
 // with no separate resize hook needed.
 function fitActionBarWidth(bar){
-  if(!bar.children.length){ bar.style.width=''; return; }
+  if(!bar.children.length||isT3d()){ bar.style.width=''; placeTable3dButtons(); return; } // 3D: its own max-width in CSS
   const gapPx=parseFloat(getComputedStyle(bar).columnGap)||0;
   let natural=0;
   [...bar.children].forEach((b,i)=>{ natural+=b.getBoundingClientRect().width; if(i>0) natural+=gapPx; });
@@ -8990,8 +9211,8 @@ function toggleColorPicker(force){
   if(colorPickerOpen) toggleEmojiPicker(false);
 }
 
-// SEAT-EMOJI REACTIONS (pops up over your own play area, see
-// showEmojiPopup below) — distinct from MSG_REACTIONS further down, which
+// SEAT-EMOJI REACTIONS (an effect around your own hand tiles, see
+// playHandFx below) — distinct from MSG_REACTIONS further down, which
 // react to a specific chat message instead. Must match SEAT_EMOJI in
 // room.js. Faces grouped first, then non-face reactions (👍/🔥/🏆/❤️/🙏) —
 // keep new entries sorted into that same split rather than just appended.
@@ -9028,112 +9249,19 @@ function toggleEmojiPicker(force){
   if(emojiPickerOpen) toggleColorPicker(false);
 }
 
-// Matches each position's own .pa-b/t/l/r rotation (see style.css) — the
-// popped emoji (AND, critically, the direction it floats away in — see
-// the nested-element structure in showEmojiPopup below) rotates along
-// with it, so both the glyph and its motion read as belonging to that
-// seat's own orientation instead of always being upright/floating
-// screen-up regardless of whose reaction it is. 'l' and 'r' are NOT
-// mirror images of each other despite both seats sitting at 90° to the
-// bottom seat — .pa-l/.pa-r's own rotate(90deg) in style.css is identical
-// for both, but that's the CONTAINER box only; the tile row layout inside
-// each is separately mirrored via flex-direction, not by a second
-// opposite-signed rotation. The emoji glyph has no such second mirroring
-// step, so it needs the sign flipped explicitly here for 'r' — verified
-// empirically in both sanma and yonma (mixing this up is exactly what
-// made the right seat's emoji render upside-down before).
-const EMOJI_POP_ROTATION={b:0,t:180,l:90,r:-90};
-
-// Which edge of `pa-<posId>` (== that seat's own tile row, see index.html
-// — the nameplate is a separate sibling, not inside it) is the "away from
-// the table edge, toward the felt centre" side, and which screen axis is
-// perpendicular to that (the one the felt's own centre — not the tile
-// row's off-centre position — should be used for). Mirrors
-// EMOJI_POP_ROTATION's reasoning: this is what makes "just above the
-// tiles" and "centred on the felt" both come out correct per seat instead
-// of only for the bottom/me.
-const EMOJI_POP_EDGE={
-  b:{axis:'top',edge:'top',sign:-1,cross:'left'},
-  t:{axis:'top',edge:'bottom',sign:1,cross:'left'},
-  l:{axis:'left',edge:'right',sign:1,cross:'top'},
-  r:{axis:'left',edge:'left',sign:-1,cross:'top'},
-};
-// Small gap off the tile row's own edge for the SPAWN point — the 4s
-// float (see @keyframes emojiPop) then continues further in the same
-// direction from there. In vmin, not px, for the same "scales with actual
-// screen size" reasoning as the float distance itself (see the comment
-// on showEmojiPopup below).
-const EMOJI_POP_SPAWN_GAP=3;
-
-// Renders the emoji over `seat`'s (absolute seat index) own play area on
-// EVERY client, including the sender's — server just relays, see
-// emojiReact in room.js. pid() (defined further down) maps an absolute
-// seat to this client's own screen position ('b'/'t'/'l'/'r'), same
-// rotation-aware helper onRiichi/etc already use.
-//
-// Three nested elements, each owning exactly one job:
-//   .emoji-pop        — positioned via inline left/top (JS): just off the
-//                        tile row's own edge along the seat's local "up"
-//                        axis (so it starts CLEAR of the tiles instead of
-//                        centred on top of them), and centred on the felt
-//                        itself (not the tile row, which sits off-centre
-//                        within it) along the other axis.
-//   .emoji-pop-rotate — STATIC translate(-50%,-50%)+rotate(seat's angle).
-//                        Centres the glyph on that spawn point and
-//                        establishes "up" in THIS seat's own rotated
-//                        frame — everything below inherits it.
-//   .emoji-pop-motion — the actual 4s keyframe animation (pop in, float
-//                        AWAY, fade out). Its translateY happens inside
-//                        the already-rotated frame above, so "float up"
-//                        automatically comes out as the correct on-screen
-//                        direction for whichever seat this is (screen-up
-//                        for the bottom/me, screen-down for the seat
-//                        across, sideways for the left/right seats) —
-//                        rather than every popup floating screen-up
-//                        regardless of whose reaction it is, which was
-//                        the previous bug. Distances are in vmin, not px
-//                        or %-of-self, so both the spawn gap and the float
-//                        clear the tile row by a consistent margin of the
-//                        table regardless of viewport resolution — a
-//                        fixed px offset (the previous approach) was fine
-//                        on a phone-sized viewport but nowhere near enough
-//                        of a gap on a 4K screen, where the whole table
-//                        renders far larger in actual pixels for the same
-//                        vmin layout.
-function showEmojiPopup(seat,emoji){
-  const posId=pid(seat);
-  const anchor=$('pa-'+posId);
-  const felt=document.querySelector('.felt');
-  const layer=$('emoji-layer');
-  if(!anchor||!felt||!layer) return;
-  // Replaces any still-animating popup for the same seat rather than
-  // stacking — a rapid re-react should restart the pop, not pile up.
-  layer.querySelectorAll(`.emoji-pop[data-seat="${seat}"]`).forEach(el=>el.remove());
-  const rect=anchor.getBoundingClientRect();
-  const feltRect=felt.getBoundingClientRect();
-  const vmin=Math.min(window.innerWidth,window.innerHeight)/100;
-  const gapPx=EMOJI_POP_SPAWN_GAP*vmin;
-  const e=EMOJI_POP_EDGE[posId]||EMOJI_POP_EDGE.b;
-  const el=document.createElement('div');
-  el.className='emoji-pop';
-  el.dataset.seat=seat;
-  if(e.axis==='top'){
-    el.style.top=(rect[e.edge]+e.sign*gapPx)+'px';
-    el.style.left=(feltRect.left+feltRect.width/2)+'px';
-  }else{
-    el.style.left=(rect[e.edge]+e.sign*gapPx)+'px';
-    el.style.top=(feltRect.top+feltRect.height/2)+'px';
-  }
-  const rotate=document.createElement('div');
-  rotate.className='emoji-pop-rotate';
-  rotate.style.transform=`translate(-50%,-50%) rotate(${EMOJI_POP_ROTATION[posId]||0}deg)`;
-  const motion=document.createElement('div');
-  motion.className='emoji-pop-motion';
-  motion.textContent=emoji;
-  rotate.appendChild(motion);
-  el.appendChild(rotate);
-  layer.appendChild(el);
-  setTimeout(()=>el.remove(),4000);
+// A reaction plays as an effect around that player's hand tiles, on every
+// client: flames, floating hearts… (handfx.js). The emoji itself isn't shown, so
+// the effect has to say which one it was. My own tiles are kept clear of all of
+// them.
+let handFx=null;
+function handOutlines(id){
+  if(isT3d()) return table3d.handTiles(id);
+  return [...$('hd'+id).children].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height)
+    .map(r=>[{x:r.left,y:r.top},{x:r.right,y:r.top},{x:r.right,y:r.bottom},{x:r.left,y:r.bottom}]);
+}
+function playHandFx(seat,emoji){
+  handFx??=window.HandFx?.create({host:()=>document.querySelector('#s-game .felt'),shapes:handOutlines,keep:()=>handOutlines('b'),plate:()=>document.querySelector('#s-game .np-wrap-b .np')?.getBoundingClientRect()});
+  handFx?.play(pid(seat),emoji);
 }
 
 function toggleChat(){
@@ -9406,6 +9534,7 @@ function toast(msg){
 function callGlow(type,seat){
   const felt=document.querySelector('#s-game .felt'); if(!felt||seat==null) return;
   const side=pid(seat); // 'b' (you) | 'r' | 't' | 'l'
+  if(side!=='b'&&isT3d()){ table3d.callGlow(side,type); return; } // mine stays on screen, just above my hand
   // One glow per seat at a time — a second call from the same seat replaces it.
   felt.querySelectorAll('.cg-'+side).forEach(el=>el.remove());
   const glow=document.createElement('div'); glow.className='cg-edge cg-'+side+' cg-'+type;
@@ -9549,6 +9678,7 @@ function onRoundStart(m){
   ['dzb','dzt','dzl','dzr'].forEach(id=>{ const el=$(id); if(el) el.innerHTML=''; });
   // Clear leftover kita (pei-nuki) tiles from a previous sanma game (see startGame)
   ['kb','kt','kl','kr'].forEach(id=>{ const el=$(id); if(el) el.innerHTML=''; });
+  table3d?.clear();
   // Clear riichi sticks
   ['b','r','t','l'].forEach(p=>{ const el=$('rs'+p); if(el) el.style.display='none'; });
   // Clear dora panel
@@ -9583,7 +9713,7 @@ function onRoundStart(m){
     for(let i=0;i<numSeats;i++){
       const abs=(mySeat+i)%numSeats,id=P[i];
       const ctrEl=$(ctrIds0[id]);
-      if(ctrEl&&m.scores[abs]!==undefined) ctrEl.textContent=m.scores[abs].toLocaleString('en-US');
+      if(ctrEl&&m.scores[abs]!==undefined) ctrEl.textContent=m.scores[abs];
     }
   }
 
@@ -10174,8 +10304,10 @@ function updateTileSizes(){
   const root=document.documentElement;
   const feltSizeStr=getComputedStyle(root).getPropertyValue('--felt-size').trim();
   // Parse the computed value (may be in px after calc resolution)
-  const felt=document.querySelector('.felt');
-  const feltSize=felt?felt.getBoundingClientRect().width:
+  // In 3D .felt covers the whole table area, so work from the hidden wood
+  // table instead (--felt-size is 86% of it).
+  const felt=document.querySelector(isT3d()?'.wood-table':'.felt');
+  const feltSize=felt?felt.getBoundingClientRect().width*(isT3d()?.86:1):
     parseFloat(feltSizeStr)||Math.min(window.innerWidth,window.innerHeight)*0.86;
   const base=feltSize>0?feltSize:Math.min(window.innerWidth,window.innerHeight)*0.86;
   // Max 14 tiles must fit in ~70% of felt width (was 74% — measured on a
@@ -10224,7 +10356,7 @@ function updateTileSizes(){
 // back "nothing changed" instead of spuriously replaying them.
 let tileRedrawDebounce=null;
 function scheduleTileRedraw(){
-  updateTileSizes();
+  if(syncTable3d()) redrawTable(); else updateTileSizes();
   clearTimeout(tileRedrawDebounce);
   tileRedrawDebounce=setTimeout(()=>{
     if(inGame&&lastState) renderState(lastState,lastState);
@@ -10294,6 +10426,7 @@ try{
     discardSfxEnabled=false;
     const b=$('bdiscard-sfx'); if(b) b.classList.add('off');
   }
+  localStorage.removeItem('mj-table3d');   // the old on/off setting
   const savedGameTracks=localStorage.getItem('mj-game-tracks');
   if(savedGameTracks){
     // Own try — a corrupt/legacy value here must not abort the rest of this
@@ -10341,27 +10474,34 @@ try{
   if(savedRules){
     const parsed=JSON.parse(savedRules);
     for(const k of Object.keys(rules)){
+      if(k==='chonbo') continue; // no toggle to turn it off again
       if(typeof parsed[k]==='boolean') rules[k]=parsed[k];
       applyRuleButton(k);
     }
   }
 }catch(e){}
 updateMatchSummary();
-// Start -> lobby logo hand-off: the start screen's 雀心 (big, top-left) flies
-// to where the lobby's 雀 心 sits (smaller, centred, spaced apart) and lands
+// The lobby has the start screen's background art too: a copy, with its own
+// ids (an SVG id inside a hidden screen can't be used from a visible one).
+function lobbyArt(){
+  const art=document.querySelector('#s-start .st-art').cloneNode(true);
+  art.innerHTML=art.innerHTML.replace(/\bst-([st][ab]|[mc][ab]\d?)(?=["')])/g,'lb-$1');
+  $('s-lobby').prepend(art);
+}
+lobbyArt();
+// Start -> lobby logo hand-off: the start screen's 雀心 flies to where the
+// lobby's sits (a little lower; smaller and further left on a phone) and lands
 // on it, so the two logos read as one. Each character is its own fixed-
 // position copy (.logo-fly span), moved with translate+scale from its glyph
 // box on the start screen to its glyph box in the lobby; both real logos
 // stay hidden until it lands, then the lobby logo flashes (.burst). The
-// lobby is laid out for one frame, invisible, just to measure its logo
-// (its float animation held still via .logo-hold so the target doesn't
-// bob). Returns false (caller falls back to the old flash) if anything is
+// lobby is laid out for one frame, invisible, just to measure its logo.
+// Returns false (caller falls back to the old flash) if anything is
 // missing or the player prefers reduced motion.
 function flyLogoToLobby(){
   const src=document.querySelector('#s-start .st-logo');
   const lobby=$('s-lobby');
-  const lobbyLogo=lobby.querySelector('.logo');
-  const dst=lobbyLogo&&lobbyLogo.querySelector('.logo-k');
+  const dst=lobby.querySelector('.logo-k');
   if(!src||!dst||matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   const glyphs=el=>{
     const t=el.firstChild,out=[];
@@ -10373,12 +10513,11 @@ function flyLogoToLobby(){
     }
     return out;
   };
-  lobbyLogo.classList.add('logo-hold');
   lobby.classList.remove('hidden'); lobby.style.opacity='0'; lobby.style.pointerEvents='none';
   const to=glyphs(dst);
   lobby.classList.add('hidden'); lobby.style.opacity=''; lobby.style.pointerEvents='';
   const from=glyphs(src);
-  if(!from.length||from.length!==to.length){ lobbyLogo.classList.remove('logo-hold'); return false; }
+  if(!from.length||from.length!==to.length) return false;
   const fontSize=getComputedStyle(src).fontSize;
   const layer=document.createElement('div');
   layer.className='logo-fly'; layer.setAttribute('aria-hidden','true');
@@ -10395,7 +10534,6 @@ function flyLogoToLobby(){
   Promise.all(moves.map(([s,end])=>s.animate([{transform:'none'},{transform:end}],
     {duration:640,easing:'cubic-bezier(.65,0,.25,1)',fill:'forwards'}).finished)).then(()=>{
     dst.style.visibility=''; src.style.visibility='';
-    lobbyLogo.classList.remove('logo-hold');
     layer.remove();
     dst.classList.add('burst'); setTimeout(()=>dst.classList.remove('burst'),450);
   });
@@ -10433,6 +10571,44 @@ function backToMenu(){
 $('bstart').onclick=enterLobby;
 initReleaseNotes();
 $('about-version').onclick=handleVersionTap;
+// Landscape only (.turn in style.css covers the game while it is upright).
+// Phones that let a page turn the screen itself (Android; it has to be full
+// screen for that) also get a button, which works even with rotation locked,
+// and one in the game's top bar (#bfull) that hides the browser's own bars:
+// those take about a quarter of the height of a phone on its side.
+{
+  const canFull=matchMedia('(pointer:coarse)').matches&&document.fullscreenEnabled&&!!screen.orientation?.lock;
+  const goFull=async()=>{ if(!document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI:'hide'}); };
+  const upright=matchMedia('(orientation:portrait)');
+  // Put the keyboard away, or it would stay up over the notice.
+  const onTurn=()=>{ if(upright.matches) document.activeElement?.blur?.(); };
+  upright.addEventListener('change',onTurn);
+  const btn=$('turn-btn');
+  btn.hidden=!canFull;
+  btn.onclick=async()=>{
+    try{
+      await goFull();
+      await screen.orientation.lock('landscape');
+    }catch(e){
+      // Not allowed here after all: leave them the instructions.
+      btn.hidden=true;
+      if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    }
+  };
+  const full=$('bfull');
+  full.hidden=!canFull;
+  full.onclick=async()=>{
+    if(document.fullscreenElement){ document.exitFullscreen().catch(()=>{}); return; }
+    try{ await goFull(); }catch(e){ toast('Full screen is not available here'); return; }
+    // Already sideways, so staying full screen is still worth it if this fails.
+    screen.orientation.lock('landscape').catch(()=>{});
+  };
+  // Also left with the phone's own back gesture, so follow the real state.
+  document.addEventListener('fullscreenchange',()=>{
+    const on=!!document.fullscreenElement, label=on?'Exit full screen':'Full screen';
+    full.classList.toggle('on',on); full.title=label; full.setAttribute('aria-label',label);
+  });
+}
 $('bfind').onclick=findMatch;
 $('bready').onclick=pressReady;
 $('bcancel').onclick=()=>{wss({type:'leave'});resetLobby();};
@@ -10463,3 +10639,5 @@ if($('chat-emoji-btn')) $('chat-emoji-btn').onclick=()=>toggleEmojiPicker();
 initColorPicker();
 initEmojiPicker();
 connect();
+
+startTable3d();

@@ -703,9 +703,9 @@ class Room {
       furiten,kitaTip,riichiTip,dangerTip,doraCount,wallLowTip});
   }
 
-  // Seat-popup emoji reaction (distinct from reactToMessage below, which
-  // reacts to a specific chat message) — pops up over the sender's own
-  // play area on every client, see showEmojiPopup in script.js.
+  // Seat emoji reaction (distinct from reactToMessage below, which reacts to
+  // a specific chat message) — plays an effect around the sender's hand on
+  // every client, see playHandFx in script.js.
   emojiReact(playerId, emoji){
     const p=this.seats.find(p=>p&&!p.isBot&&p.id===playerId);
     if(!p||!SEAT_EMOJI.has(emoji)) return;

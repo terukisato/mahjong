@@ -118,11 +118,16 @@ function getNameById(id) {
   return row ? row.name : '(unknown)';
 }
 
+// Longest username that can be chosen, at sign-up or by a rename. Accounts made
+// when it was 20 keep their names, so log-in and look-ups still take 20.
+const MAX_NAME = 10;
+
 // Developer-only — index.js must verify the dev secret before calling
 // this; this function itself doesn't know about auth. Returns {ok, error?}.
 function createProfile(name, code) {
-  name = String(name || '').trim().slice(0, 20);
+  name = String(name || '').trim();
   if (!name) return { ok: false, error: 'Name required' };
+  if (name.length > MAX_NAME) return { ok: false, error: `Name can be up to ${MAX_NAME} characters` };
   if (!code || String(code).length < 4) return { ok: false, error: 'Code must be at least 4 characters' };
   const db = getDb();
   if (db.prepare('SELECT 1 FROM profiles WHERE name = ?').get(name)) {
@@ -293,8 +298,9 @@ function deleteProfile(name) {
 // the same id — a rename never has to move anything in player-stats/coins/
 // friends/game-history, all keyed by that same unchanging id.
 function renameProfile(oldName, newName) {
-  newName = String(newName || '').trim().slice(0, 20);
+  newName = String(newName || '').trim();
   if (!newName) return { ok: false, error: 'Name required' };
+  if (newName.length > MAX_NAME) return { ok: false, error: `Name can be up to ${MAX_NAME} characters` };
   const db = getDb();
   const row = db.prepare('SELECT id FROM profiles WHERE name = ?').get(oldName);
   if (!row) return { ok: false, error: 'No such profile' };

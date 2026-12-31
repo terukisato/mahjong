@@ -390,7 +390,7 @@ wss.on('connection',(ws,req)=>{
         kuitanAri: msg.rules?.kuitanAri!==false,
         doubleRon: msg.rules?.doubleRon!==false,
         nagashiMangan: msg.rules?.nagashiMangan!==false,
-        chonbo: msg.rules?.chonbo===true,
+        chonbo: false, // not offered in Match Settings for now; the rule itself is still in room.js
       };
       myRoom=new Room(mode,'normal',rules,numPlayers);
       myRoom.matchKind='quick';
@@ -434,7 +434,7 @@ wss.on('connection',(ws,req)=>{
         kuitanAri: msg.rules?.kuitanAri!==false,
         doubleRon: msg.rules?.doubleRon!==false,
         nagashiMangan: msg.rules?.nagashiMangan!==false,
-        chonbo: msg.rules?.chonbo===true,
+        chonbo: false, // not offered in Match Settings for now; the rule itself is still in room.js
       };
       myRoom=createFreshRoom(mode,rules,numPlayers);
       myRoom.addHuman(player);

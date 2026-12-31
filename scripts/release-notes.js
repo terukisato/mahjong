@@ -149,7 +149,7 @@ function publish() {
   // Browsers keep cached copies of these files; a new ?v= makes them fetch
   // this version's.
   const html = fs.readFileSync(HTML_PATH, 'utf8');
-  const busted = html.replace(/(\/(?:script|style|release-notes)\.(?:js|css)\?v=)[\d.]+/g, `$1${e.version}`);
+  const busted = html.replace(/(\/(?:script|style|release-notes|tiles|handfx)\.(?:js|css)\?v=)[\d.]+/g, `$1${e.version}`);
   if (busted !== html) fs.writeFileSync(HTML_PATH, busted);
 
   require('./sync-version.js').syncVersion();

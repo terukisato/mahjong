@@ -45,27 +45,22 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    multiplies this ONE variable, so they all stay proportional to each
    other at any resolution instead of each hitting its own px cap at a
    different screen size. */
-#s-lobby{--ui-vmin:clamp(6px,1vmin,10px);flex-direction:column;gap:18px;}
-.logo{text-align:center;animation:float 5s ease-in-out infinite;}
-@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-/* Plain vmin (no clamp min/max), same fix as the game banners: logo-k was
-   capped at 72px above a 720px-wide viewport while logo-s kept scaling on
-   vw until 560px — in between, the two drifted out of proportion with each
-   other. Coefficients chosen so a ~720px-vmin screen (e.g. 1280x720) still
-   renders at the old capped 72px/14px look. */
-.logo-k{font-family:'Noto Serif JP',serif;font-size:10vmin;font-weight:900;letter-spacing:1.7vmin;
-  background:linear-gradient(135deg,#ffe680,#c9a84c,#8a6b20);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;filter:drop-shadow(0 0 24px rgba(201,168,76,.7));}
+/* Logo left, where the start screen has it, card right over the same art
+   (background: see #s-start). Past 180 units wide the two stop drifting
+   apart. */
+#s-lobby{--ui-vmin:clamp(6px,1vmin,10px);justify-content:space-between;gap:calc(var(--ui-vmin) * 5);overflow:hidden;
+  padding:0 max(11vw,calc(100vw - var(--ui-vmin) * 180)) 0 calc(var(--ui-vmin) * 16.25);}
+#s-lobby .logo,#s-lobby .card{position:relative;z-index:2;flex:none;}
+#s-lobby .st-art{opacity:.75;}
 /* Start-press kanji burst — a brief brighten+scale flash on the 雀心
    characters, layered on top of the screen-out fade (see enterLobby()).
-   Lives on .logo-k (not .logo, which already owns the infinite float
-   animation) so the two animations don't fight over the shorthand. */
+   The logo itself is .st-logo, shared with the start screen. */
 .logo-k.burst{animation:logoBurst .45s ease;}
 @keyframes logoBurst{
   0%{filter:drop-shadow(0 0 24px rgba(201,168,76,.7));transform:scale(1);}
   40%{filter:drop-shadow(0 0 48px rgba(255,224,102,1)) brightness(1.3);transform:scale(1.1);}
   100%{filter:drop-shadow(0 0 24px rgba(201,168,76,.7));transform:scale(1);}
 }
-.logo-s{font-family:'Cinzel Decorative',serif;font-size:2vmin;color:var(--jl);letter-spacing:1.1vmin;margin-top:2px;}
 .card{background:linear-gradient(155deg,rgba(20,55,35,.95),rgba(8,20,12,.98));border:1px solid rgba(201,168,76,.12);border-radius:0;
   --pg:calc(var(--ui-vmin) * 5.5);--pw:calc(var(--ui-vmin) * .2);
   padding:calc(var(--ui-vmin) * 4.5) calc(var(--ui-vmin) * 6.9);
@@ -108,29 +103,12 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
     linear-gradient(180deg,#000 0 calc(100% - var(--pg)),transparent calc(100% - var(--pg))) left/var(--pw) 100% no-repeat,
     linear-gradient(180deg,transparent 0 var(--pg),#000 var(--pg)) right/var(--pw) 100% no-repeat;}
 .card h2{font-family:'Cinzel Decorative',serif;font-size:calc(var(--ui-vmin) * 1.528);letter-spacing:calc(var(--ui-vmin) * .694);color:var(--gold);text-align:center;}
-/* Back button, header, and Rankings/Match Settings all on one row/
-   baseline — align-items:center is what actually lines up the back
-   button's/icon buttons' vertical centres with the header text's,
-   regardless of their differing box heights (a fixed height on the icon
-   buttons alone, matched against the header's line-height, wouldn't by
-   itself guarantee the same centre — flex centring here does).
-   Negative side margins pull just THIS row out past .card's own
-   (deliberately generous, for the rest of the card's content — inputs,
-   buttons, mode pickers) padding so the corner icons can sit at their own
-   tighter inset instead of being stuck at that same wide padding — shrinking
-   .card's padding itself to fit the icons cramped every other element in
-   the card along with them. The row's own small padding below re-adds
-   just enough inset to keep the icons off the literal card edge. */
+/* ←, the card's title and (in the lobby) Rankings on one centred row, reaching
+   out past the card's side padding. #s-lobby's own version is further down. */
 .card-header-row{display:flex;align-items:center;justify-content:space-between;
   margin:0 calc(var(--ui-vmin, 7.2px) * -5) 18px;
   padding:0 calc(var(--ui-vmin, 7.2px) * 1.389);}
 .card-header-row h2{flex:1;min-width:0;margin:0;}
-/* Other active rules, directly below the header row (#lobby-header covers
-   mode/player-count) — same element/copy whether it's reflecting live
-   Match Settings picks (updateMatchSummary) or a joined room's frozen
-   ones (renderWaitingRules), so it stays put across that handoff instead
-   of two separate readouts in two different spots. */
-.lobby-rules-summary{font-size:calc(var(--ui-vmin) * 1.5);color:rgba(245,237,216,.5);text-align:center;margin:-10px 0 16px;letter-spacing:calc(var(--ui-vmin) * .069);}
 /* var(--ui-vmin, 7.2px) — same fallback convention as .mode-btn/.about
    .settings-icon-btn: --ui-vmin is only ever defined on #s-lobby/#s-start,
    so .ig used inside a .about-modal (Profile Picker, Developer Settings)
@@ -1208,59 +1186,9 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
   100%{transform:translateX(calc(-100vw - 100%));}
 }
 
-/* Seat-emoji popups (see showEmojiPopup in script.js) — a separate
-   unrotated fixed layer, positioned per-popup via inline left/top (JS
-   computes each from the target seat's on-screen rect, since .pa-t/.pa-l/
-   .pa-r are themselves CSS-rotated — see the layer's own comment in
-   index.html). 4s total lifetime matches the emojiPop animation length
-   exactly, so JS's setTimeout(...,4000) removal lands right as it
-   finishes fading rather than cutting it off mid-animation. */
-/* z-index:150 — above every table/game element (nameplates/tiles/action
-   bar top out around 60) but below the round-start card (.rs-layer:210), game-start roll
-   call (.gs-layer:210), toast (.tc:200), loading overlay (#game-loading:
-   200), and the end-game panel (#s-end:250) — a reaction shouldn't ever
-   cover any of those. */
-.emoji-layer{position:fixed;inset:0;z-index:150;pointer-events:none;overflow:hidden;}
-/* Plain anchor point — left/top set inline (JS) to the seat's on-screen
-   centre, no transform of its own. See showEmojiPopup's own comment in
-   script.js for what each of the three nested elements below is for. */
-.emoji-pop{position:fixed;left:0;top:0;}
-/* STATIC centre+rotate (set once, inline, by JS — not animated). Rotating
-   HERE rather than on .emoji-pop-motion means the motion keyframe's own
-   translateY below runs inside this already-rotated frame, so "float up"
-   comes out as the correct on-screen direction for whichever seat this
-   is, not always screen-up regardless of seat. */
-.emoji-pop-rotate{display:inline-block;}
-/* Max raised well past mobile's actual reach (28-48px, still clamp's
-   floor there) so the glyph keeps growing on genuinely large/4K
-   viewports instead of capping out at a size that reads as tiny relative
-   to how big the rest of the table renders there. */
-/* line-height:1 (not the default `normal`, ~1.15-1.2x font-size) — without
-   it, this box is taller than the glyph itself by a platform/font-
-   dependent margin, and .emoji-pop-rotate's translate(-50%,-50%) centres
-   on THIS box, not the visible ink inside it. Different platforms' native
-   emoji fonts (Segoe UI Emoji on Windows/desktop vs. Apple/Noto Color
-   Emoji on phones) pad that extra space differently, so the same
-   centering math could still look visibly off-centre on one platform and
-   fine on another — this removes that variable rather than trying to
-   compensate for a specific font's metrics. */
-.emoji-pop-motion{display:inline-block;line-height:1;font-size:clamp(28px,6vmin,100px);
-  text-shadow:0 0 10px rgba(0,0,0,.6);
-  animation:emojiPop 4s ease forwards;}
-/* Distances in vmin (viewport-relative), not px or %-of-self — a fixed px
-   float distance cleared the tile row fine on a phone-sized viewport but
-   nowhere near enough on a 4K screen, where the same vmin-based table
-   layout renders far larger in actual pixels. Floats away almost
-   immediately (by 18%, ~0.7s in) rather than lingering at the anchor
-   centre for most of the 4s lifetime, so it's not still sitting on top of
-   the tiles for the bulk of the animation. */
-@keyframes emojiPop{
-  0%{opacity:0;transform:scale(.4);}
-  10%{opacity:1;transform:scale(1.15);}
-  18%{opacity:1;transform:translateY(-7vmin) scale(1);}
-  85%{opacity:1;transform:translateY(-8vmin) scale(1);}
-  100%{opacity:0;transform:translateY(-9.5vmin) scale(.9);}
-}
+/* The effects around a reacting player's hand (handfx.js): over the tiles,
+   under the nameplates (20), buttons and chat. */
+.hand-fx{position:absolute;inset:0;width:100%;height:100%;z-index:18;pointer-events:none;}
 
 /* ── Toast notifications ── */
 .tc{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:200;pointer-events:none;}
@@ -1960,7 +1888,8 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    .st-art. Everything scales off --ui-vmin (6–10px; 8px at 1280×800, the
    size the mockup was drawn at, so "N units" = mockup px / 8).
    ════════════════════════════════════════════════════════════ */
-#s-start{--ui-vmin:clamp(6px,1vmin,10px);overflow:hidden;
+#s-start{--ui-vmin:clamp(6px,1vmin,10px);overflow:hidden;}
+#s-start,#s-lobby{
   background:radial-gradient(ellipse 55% 65% at 28% 0%,rgba(255,240,210,.08),transparent 70%),
     radial-gradient(ellipse 80% 90% at 40% 45%,#0e2b1d,#06160e 60%,#020805 100%);}
 
@@ -2015,7 +1944,9 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    The glitch: jade + gold copies offset a few units, three bands per half
    masked out of the main drawing and redrawn shifted (.st-gj, which jump
    now and then), flickering bars (.st-gb) and scanlines. */
-.st-art{position:absolute;inset:0;z-index:1;pointer-events:none;--st-cut:72.66%;--st-h:152.5vh;}
+/* clip, not hidden: a hidden overflow can still be scrolled, and focusing a
+   login field would shift the whole screen. */
+.st-art{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:clip;--st-cut:72.66%;--st-h:152.5vh;}
 .st-half{position:absolute;display:block;height:var(--st-h);width:calc(var(--st-h) * .459);opacity:.34;overflow:hidden;}
 .st-half-l{left:calc(var(--st-cut) - var(--st-h) * .459);top:calc(var(--st-h) * -.2213);
   -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 45%),linear-gradient(180deg,transparent 0,#000 30%);-webkit-mask-composite:source-in;
@@ -2051,14 +1982,12 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    per character, in the logo's gold, moved by the Web Animations API from
    the start logo's glyph boxes to the lobby logo's. transform-origin 0 0 so
    translate+scale maps glyph box onto glyph box; line-height:normal makes
-   each copy's box the same as the measured glyph box. .logo-hold freezes
-   the lobby logo's float while it's being measured and landed on. */
+   each copy's box the same as the measured glyph box. */
 .logo-fly{position:fixed;inset:0;z-index:500;pointer-events:none;}
 .logo-fly span{position:fixed;transform-origin:0 0;line-height:normal;will-change:transform;
   font-family:'Noto Serif JP',serif;font-weight:900;
   background:linear-gradient(135deg,#ffe680,#c9a84c,#8a6b20);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 0 calc(var(--ui-vmin, 7.2px) * 2.5) rgba(201,168,76,.45));}
-.logo.logo-hold{animation:none;}
 
 /* Start -> lobby transition: press-pulse 開始 (via #bstart.pressed above),
    fade+scale the start screen out, then fade+scale the lobby in once
@@ -2067,20 +1996,6 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 #s-lobby.screen-in{animation:screenIn .315s ease .045s backwards;}
 @keyframes screenOut{to{opacity:0;transform:scale(.96);}}
 @keyframes screenIn{from{opacity:0;transform:scale(1.03);}to{opacity:1;transform:scale(1);}}
-/* Rankings/Match Settings — icon-only buttons, a flex item within
-   .card-header-row (see index.html) alongside the back button and header,
-   rather than absolutely anchored to .card's own corner — that's what
-   actually keeps them on the header's baseline instead of just sharing a
-   "top" offset with .back-icon-btn (a text glyph box and an svg box don't
-   naturally come out to the same height at the same font-size). Sits flush
-   against .card's own (now-reduced) padding edge rather than clawing past
-   it with a negative margin — see .card's padding comment. Rankings sits
-   first in DOM order so it renders left of Match Settings. */
-.card-icon-btns{flex-shrink:0;display:flex;gap:calc(var(--ui-vmin, 7.2px) * 1.111);}
-.card-icon-btn{background:none;border:none;padding:0;color:#888;cursor:pointer;
-  display:flex;align-items:center;justify-content:center;transition:color .2s;}
-.card-icon-btn:hover{color:var(--gold);}
-.card-icon-btn svg{width:calc(var(--ui-vmin, 7.2px) * 1.667);height:calc(var(--ui-vmin, 7.2px) * 1.667);display:block;}
 /* Readout of the current Match Settings (game mode + player count) on the
    lobby card itself — those pickers now live inside the settings modal
    (see #rules-modal), so without this there'd be no way to tell what
@@ -2090,9 +2005,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    empty). Click anywhere on it to open the profile picker, same action
    the old #iname text field had — see refreshProfileDisplay in script.js
    for what keeps its icon/name in sync. */
-/* Plain display now, not a button — logging out lives in its own Logout
-   link below (see .lobby-auth-link on #lobby-inputs' Logout <a>), so this
-   is just the icon+name+title readout, no click affordance of its own. */
+/* Plain display, not a button: only Logout at its far end is clickable. */
 .profile-nameplate{display:flex;align-items:center;gap:calc(var(--ui-vmin, 7.2px) * 1.389);width:100%;
   background:rgba(0,0,0,.5);border:1px solid rgba(201,168,76,.2);border-radius:2px;
   padding:calc(var(--ui-vmin, 7.2px) * 1.111) calc(var(--ui-vmin, 7.2px) * 1.667);
@@ -2340,30 +2253,10 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
   font-family:'Cinzel Decorative',serif;text-align:left;text-decoration:none;padding:calc(var(--ui-vmin, 7.2px) * 1.389) 0;
   cursor:pointer;}
 .hub-link:hover{color:var(--gold);}
-/* Log In card's Create an Account/Forgot Password/Continue as Guest links
-   (see #lobby-login-fields in index.html), plus the game card's own
-   Logout link below the nameplate — sized and set in the same font as
-   "Remember me" (.profile-remember-row), same dim color as the start
-   screen's About link (.about-link) with no hover color change (unlike
-   .hub-link, used for actual navigation links elsewhere — About > Legal,
-   Developer Settings' hub). inline-block rather than .hub-link's
-   display:block so the clickable area is only ever the text itself —
-   each link sits in its own wrapper div in index.html for the line break
-   that display:block used to give for free, since two inline-block
-   elements next to each other in markup would otherwise sit side by
-   side. */
-.lobby-auth-link{display:inline-block;font-size:calc(var(--ui-vmin, 7.2px) * 1.389);font-family:'Noto Sans JP',sans-serif;
-  color:rgba(245,237,216,.4);text-decoration:none;cursor:pointer;padding:calc(var(--ui-vmin, 7.2px) * .694) 0;}
-/* Logout's own top padding overridden to near-zero so it sits snug under
-   the nameplate above it (see #profile-nameplate in index.html) — the
-   bottom padding stays, for breathing room before Quick Match/Room List
-   below it. */
-.nameplate-logout{padding-top:calc(var(--ui-vmin, 7.2px) * .139);}
-/* Continue as Guest sits above the identifier field, right-aligned (see
-   #lobby-login-fields in index.html) — .lobby-auth-link is already
-   inline-block, so text-align on this row is enough with no extra
-   override needed on the link itself. */
-.lobby-guest-row{text-align:left;}
+/* The lobby card's text links: Choose an Existing Profile, Create an Account. */
+.lobby-auth-link{color:var(--gl);text-decoration:underline;text-decoration-color:rgba(240,208,128,.35);
+  text-underline-offset:.25em;cursor:pointer;padding:calc(var(--ui-vmin, 7.2px) * .6) 0;}
+.lobby-auth-link:hover,.lobby-auth-link:focus-visible{text-decoration-color:currentColor;outline:none;}
 /* Floating label — "Username"/"Password"/etc. live INSIDE the
    box like a placeholder until the field is focused or has a value, then
    shrink and move to sit at the box's own top edge (see .ig-float in
@@ -2545,14 +2438,19 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .shop-balance{position:absolute;top:calc(var(--ui-vmin, 7.2px) * 3.333);left:calc(var(--ui-vmin, 7.2px) * 3.333);
   display:flex;align-items:center;gap:calc(var(--ui-vmin, 7.2px) * .5);
   color:#e6dcc2;font-family:'Noto Serif JP',serif;font-weight:700;
-  font-size:calc(var(--ui-vmin, 7.2px) * 1.5);}
+  font-size:calc(var(--ui-vmin, 7.2px) * 2.1);line-height:1;}
 .shop-balance .coin-icon{display:flex;align-items:center;}
+#store-modal .shop-balance{top:calc(var(--ui-vmin) * 2.6);}
+#store-modal .about-title{font-size:calc(var(--ui-vmin) * 2.4);margin-bottom:calc(var(--ui-vmin) * 2.2);}
 /* Scoped under .about-body so it outranks the generic `.about-body p`
    margin (0 top), which otherwise left each heading flush against the
    previous section's cards. */
 .about-body .shop-section-label{color:var(--gold);font-family:'Cinzel Decorative',serif;
-  font-size:calc(var(--ui-vmin, 7.2px) * 1.4);letter-spacing:calc(var(--ui-vmin, 7.2px) * .14);
-  text-transform:uppercase;margin:calc(var(--ui-vmin, 7.2px) * 4) 0 calc(var(--ui-vmin, 7.2px) * 1.111);}
+  font-size:calc(var(--ui-vmin, 7.2px) * 1.9);letter-spacing:calc(var(--ui-vmin, 7.2px) * .14);
+  text-transform:uppercase;margin:calc(var(--ui-vmin, 7.2px) * 3.2) 0 calc(var(--ui-vmin, 7.2px) * 1.2);
+  display:flex;align-items:center;gap:calc(var(--ui-vmin, 7.2px) * 1);}
+.about-body .shop-section-label b{font:900 calc(var(--ui-vmin, 7.2px) * 2.8)/1 'Noto Serif JP',serif;letter-spacing:0;color:var(--gl);}
+.about-body .shop-section-label::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(201,168,76,.45),rgba(201,168,76,0));}
 .about-body .shop-section-label:first-child{margin-top:0;}
 /* minmax(0,1fr), not plain 1fr: a 1fr track can't shrink below its widest
    card's content, which on a phone pushed the grid past .about-body and
@@ -2562,19 +2460,26 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    squeeze into a narrow third: drop to 2 columns (or 1) once a column would
    be narrower than the preview. The 30% floor keeps it at 3 on desktop. */
 #shop-nameplate-list{grid-template-columns:repeat(auto-fill,minmax(max(7.5rem,30%),1fr));}
-.shop-item{display:flex;flex-direction:column;align-items:center;gap:calc(var(--ui-vmin, 7.2px) * .417);
-  background:rgba(42,58,42,.3);border:1px solid rgba(201,168,76,.2);border-radius:2px;
-  padding:calc(var(--ui-vmin, 7.2px) * .833);cursor:pointer;transition:all .2s;text-align:center;}
-.shop-item:hover{border-color:rgba(201,168,76,.5);}
-.shop-item svg{width:calc(var(--ui-vmin, 7.2px) * 4.5);height:calc(var(--ui-vmin, 7.2px) * 4.5);display:block;}
-.shop-item .np-preview{transform:scale(.85);}
-.shop-item-label{font-size:calc(var(--ui-vmin, 7.2px) * 1.25);color:var(--cream);}
-.shop-item-tier{font-size:calc(var(--ui-vmin, 7.2px) * .972);text-transform:uppercase;letter-spacing:.05em;}
-.shop-item-tier.common{color:rgba(245,237,216,.55);}
-.shop-item-tier.uncommon{color:var(--jl);}
-.shop-item-tier.rare{color:var(--gl);}
-.shop-item-tier.legendary{color:#ffe066;text-shadow:0 0 4px rgba(255,224,102,.6);}
-.shop-item-price{font-size:calc(var(--ui-vmin, 7.2px) * 1.111);color:var(--gold);}
+/* A Store card: the item on a stage lit in its rarity's colour (--rc), then
+   name, rarity and price. */
+.shop-item{--rc:#a9b4ab;display:flex;flex-direction:column;align-items:center;gap:calc(var(--ui-vmin, 7.2px) * .35);overflow:hidden;
+  font-family:'Noto Sans JP',sans-serif;line-height:1.3;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);
+  border-radius:calc(var(--ui-vmin, 7.2px) * .4);padding:0 0 calc(var(--ui-vmin, 7.2px) * 1);cursor:pointer;transition:border-color .2s,background .2s;text-align:center;}
+.shop-item[data-tier=uncommon],.shop-item-tier.uncommon{--rc:#5fd39a;}
+.shop-item[data-tier=rare],.shop-item-tier.rare{--rc:#86b8ff;}
+.shop-item[data-tier=legendary],.shop-item-tier.legendary{--rc:#ffd95e;}
+.shop-item:hover,.shop-item:focus-visible{border-color:var(--rc);background:rgba(255,255,255,.08);outline:none;}
+.shop-art{display:grid;place-items:center;width:100%;height:calc(var(--ui-vmin, 7.2px) * 9.4);margin-bottom:calc(var(--ui-vmin, 7.2px) * .5);
+  border-bottom:1px solid color-mix(in srgb,var(--rc) 45%,transparent);
+  background:radial-gradient(ellipse 65% 90% at 50% 100%,color-mix(in srgb,var(--rc) 30%,transparent),transparent),rgba(0,0,0,.28);}
+.shop-item[data-tier=legendary] .shop-art{background:radial-gradient(ellipse 80% 120% at 50% 100%,color-mix(in srgb,var(--rc) 48%,transparent),transparent),rgba(0,0,0,.28);}
+.shop-art>svg{width:calc(var(--ui-vmin, 7.2px) * 6.6);height:calc(var(--ui-vmin, 7.2px) * 6.6);display:block;}
+.shop-item .np-preview{transform:scale(.85);font-family:'Noto Sans JP',sans-serif;}
+.shop-item-label{font-size:calc(var(--ui-vmin, 7.2px) * 1.95);font-weight:700;color:var(--cream);}
+.shop-item-tier{--rc:#a9b4ab;font-size:calc(var(--ui-vmin, 7.2px) * 1.7);font-weight:700;text-transform:capitalize;color:var(--rc);}
+.shop-item-price{display:flex;align-items:center;justify-content:center;gap:.3em;font-size:calc(var(--ui-vmin, 7.2px) * 1.9);
+  font-weight:700;color:var(--gl);font-variant-numeric:tabular-nums;}
+.shop-item .shop-coins-word{position:absolute;clip-path:inset(50%);}
 /* .shop-equipped/.shop-owned: already yours — border reads "selected",
    price line shows state instead of a cost. .shop-buy: for sale, shown
    identically regardless of balance — the actual funds check only ever
@@ -2582,7 +2487,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    the preview's Buy button (see openShopPreview), so there's nothing
    trustworthy to grey out here even if we wanted to. */
 .shop-item.shop-equipped{border-color:var(--gold);background:rgba(201,168,76,.2);}
-.shop-item.shop-owned:hover{border-color:var(--gl);}
+.shop-item.shop-owned .shop-item-price{color:rgba(245,237,216,.65);}
 
 /* Nameplate skin picker (#nameplate-list) and the Shop's nameplate cards
    both preview a skin via .np-preview — a small, self-contained stand-in
@@ -2686,14 +2591,14 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .shop-preview-stage .np-preview{transform:scale(1.6);}
 .shop-preview-meta{text-align:center;margin-bottom:calc(var(--ui-vmin, 7.2px) * 1.5);}
 .shop-preview-meta .shop-item-tier{display:block;margin-top:calc(var(--ui-vmin, 7.2px) * .417);}
-.shop-preview-meta .shop-item-price{display:block;margin-top:calc(var(--ui-vmin, 7.2px) * .417);
-  font-size:calc(var(--ui-vmin, 7.2px) * 1.25);}
-.shop-preview-status{text-align:center;color:var(--gl);font-size:calc(var(--ui-vmin, 7.2px) * 1.389);
+.shop-preview-meta .shop-item-price{margin-top:calc(var(--ui-vmin, 7.2px) * .6);
+  font-size:calc(var(--ui-vmin, 7.2px) * 2.2);}
+.shop-preview-status{text-align:center;color:var(--gl);font-size:calc(var(--ui-vmin, 7.2px) * 1.9);
   padding:calc(var(--ui-vmin, 7.2px) * 1.111) 0;}
 /* Shown in place of the Buy button when the price is more than the
    player's current balance — see renderShopPreview. A plain statement, not
    an error: nothing was attempted, so nothing failed. */
-.shop-preview-insufficient{text-align:center;color:rgba(224,128,128,.9);font-size:calc(var(--ui-vmin, 7.2px) * 1.25);
+.shop-preview-insufficient{text-align:center;color:#f0a0a0;font-size:calc(var(--ui-vmin, 7.2px) * 1.9);
   padding:calc(var(--ui-vmin, 7.2px) * 1.111) 0;}
 
 /* ── Friends panel & Notifications panel ── */
@@ -2805,14 +2710,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
   background:none;border:1px solid rgba(212,175,110,.45);border-radius:2px;
   color:var(--gold);font-size:calc(var(--ui-vmin, 7.2px) * 1.528);cursor:pointer;font-family:'Noto Sans JP',sans-serif;
   padding:calc(var(--ui-vmin, 7.2px) * .833) 0;}
-/* A flex item within .card-header-row (see index.html), alongside the
-   header and Rankings/Match Settings, rather than absolutely anchored to
-   .card's own top-left corner — .card-header-row's align-items:center is
-   what lines up the ← glyph's vertical centre with the header text/icon
-   svgs, not a shared "top" offset. Sits flush against .card's own
-   (now-reduced) padding edge rather than clawing past it with a negative
-   margin — see .card's padding comment. Only shown on #s-lobby (there's
-   nowhere "back" from #s-start itself). */
+/* ← at the start of .card-header-row, on the lobby screen's cards. */
 .back-icon-btn{flex-shrink:0;display:flex;align-items:center;justify-content:center;
   background:none;border:none;color:#888;font-size:calc(var(--ui-vmin, 7.2px) * 2.778);cursor:pointer;}
 
@@ -3049,6 +2947,14 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .tb-version{font-size:calc(var(--ui-vmin) * 1.25);opacity:.65;margin-left:6px;letter-spacing:calc(var(--ui-vmin) * .139);font-family:var(--font-sans);}
 .about-version{font-size:calc(var(--ui-vmin, 7.2px) * 1.389);opacity:.95;margin-left:calc(var(--ui-vmin, 7.2px) * .833);letter-spacing:calc(var(--ui-vmin, 7.2px) * .139);font-family:var(--font-sans);}
 .tb-right{display:flex;align-items:center;gap:6px;}
+/* Full screen (Android only). ::after makes the tap area as tall as the bar;
+   it reaches left, away from Leave. */
+.tb-right .fs-btn{position:relative;inset:auto;padding:0;}
+.tb-right .fs-btn[hidden]{display:none;}
+.fs-btn::after{content:'';position:absolute;inset:calc(var(--ui-vmin) * -1.1) calc(var(--ui-vmin) * -.4) calc(var(--ui-vmin) * -1.1) calc(var(--ui-vmin) * -2);}
+.fs-btn svg{width:calc(var(--ui-vmin) * 2.2);height:calc(var(--ui-vmin) * 2.2);display:block;}
+.fs-btn .fs-out,.fs-btn.on .fs-in{display:none;}
+.fs-btn.on .fs-out{display:inline;}
 
 /* ── Game loading overlay ── */
 #game-loading{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.85);
@@ -3398,7 +3304,8 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    clamped --ui-vmin so it stays legible on phones and never balloons on
    4K. --ym-* are set from YAKUMAN_THEMES on the yakuman tier step; the
    fallbacks here are _default's gold. ── */
-.cs-layer{position:fixed;inset:0;z-index:216;pointer-events:none;overflow:hidden;
+/* Not clipped: a shake moves it, and .cs-dim's overhang then covers the edge. */
+.cs-layer{position:fixed;inset:0;z-index:216;pointer-events:none;
   --ui-vmin:clamp(6px,1vmin,10px);
   --ym-ink:var(--gl,#f0d080);--ym-glow:255,215,100;--ym-glow2:255,180,40;--ym-accent:255,140,0;
   --ym-scrim-a:rgba(70,45,0,.6);--ym-scrim-b:rgba(0,0,0,.93);}
@@ -3431,11 +3338,14 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .cs-slash{--cs-bh:max(42vmin,calc(var(--ui-vmin,7.2px) * 32));position:absolute;left:-6%;width:112%;top:50%;height:var(--cs-bh);margin-top:calc(var(--cs-bh) / -2);transform:rotate(-4deg);
   clip-path:inset(0 100% 0 0);animation:cs-wipe-in .3s cubic-bezier(.7,0,.2,1) forwards;}
 .cs-call.out .cs-slash{animation:cs-wipe-out .28s ease-in forwards;}
-/* Default call style: the jade band's gold hairlines (a yakuman tints them its theme colour) */
+/* Default call style: the jade band's gold hairlines */
 .cs-edge{fill:none;stroke:var(--gold,#c9a84c);}
-.cs-tone-ym .cs-edge{stroke:rgb(var(--ym-accent));}
 .cs-text{position:relative;display:flex;flex-direction:column;align-items:center;gap:.8vmin;transform:rotate(-4deg);transition:opacity .2s;}
 .cs-call.out .cs-text{opacity:0;}
+/* A yakuman's name: no band, so it is bigger and has the space under the hand
+   to itself (runWinCutscene sets the top; the dora and yaku come after it). */
+.cs-tone-ym{bottom:12vh;}
+.cs-tone-ym .cs-text{scale:1.4;}
 .cs-kanji{font-family:'Noto Serif JP',serif;font-weight:900;line-height:1;white-space:nowrap;letter-spacing:.06em;color:var(--cream,#f5edd8);
   opacity:0;animation:cs-stamp .38s cubic-bezier(.2,1.6,.4,1) .12s forwards;}
 .cs-len1,.cs-len2{font-size:17vmin;}
@@ -3449,7 +3359,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
   text-shadow:0 0 3vmin rgba(var(--ym-glow),.9),0 0 7vmin rgba(var(--ym-glow2),.55),0 0 12vmin rgba(var(--ym-accent),.35);}
 .cs-romaji{font-family:'Cinzel Decorative',serif;font-weight:700;font-size:calc(var(--ui-vmin,7.2px) * 2.6);
   letter-spacing:.55em;color:var(--gold,#c9a84c);text-align:center;opacity:0;animation:cs-rise .25s ease .34s forwards;}
-.cs-tone-ym .cs-romaji{color:rgba(var(--ym-glow),.9);letter-spacing:.4em;}
+.cs-tone-ym .cs-romaji{color:rgba(var(--ym-glow),.9);letter-spacing:.4em;font-size:max(2.6vmin,calc(var(--ui-vmin,7.2px) * 1.6));}
 /* Kept to the band's flat middle: its curved, tilted edges clip a line that
    runs near the screen's sides, so very long names (a double ron on a phone)
    end in an ellipsis instead. */
@@ -3457,17 +3367,12 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
   opacity:0;animation:cs-rise .25s ease .45s forwards;}
 .cs-eyebrow{font-family:'Noto Serif JP',serif;font-weight:700;font-size:3.4vmin;line-height:1;letter-spacing:.35em;
   color:rgba(var(--ym-glow),.95);text-shadow:0 0 2vmin rgba(var(--ym-glow),.6);opacity:0;animation:cs-drop-in .25s ease .28s forwards;}
-.cs-eyebrow.double{color:rgb(var(--ym-accent));letter-spacing:.15em;}
-.cs-seal{position:absolute;right:-9vmin;top:-1vmin;width:8vmin;height:8vmin;display:grid;place-items:center;
-  background:#c8322a;color:var(--cream,#f5edd8);border:.3vmin solid #e9a49e;border-radius:.9vmin;
-  font-family:'Noto Serif JP',serif;font-weight:900;font-size:2.8vmin;line-height:1.05;writing-mode:vertical-rl;
-  opacity:0;animation:cs-seal .32s cubic-bezier(.3,1.6,.5,1) .6s forwards;}
+.cs-eyebrow.double{color:color-mix(in srgb,rgb(var(--ym-accent)) 45%,white);letter-spacing:.15em;}
 @keyframes cs-wipe-in{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes cs-wipe-out{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
 @keyframes cs-stamp{0%{opacity:0;transform:scale(2.6)}50%{opacity:1}100%{opacity:1;transform:scale(1)}}
 @keyframes cs-rise{from{opacity:0;transform:translateY(1vmin)}to{opacity:1;transform:none}}
 @keyframes cs-drop-in{from{opacity:0;transform:translateY(-1vmin)}to{opacity:1;transform:none}}
-@keyframes cs-seal{0%{opacity:0;transform:scale(2.4) rotate(25deg)}100%{opacity:1;transform:rotate(9deg)}}
 
 /* Hand reveal, yaku and points */
 .cs-reveal{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -3486,8 +3391,9 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .cs-melds{display:flex;align-items:flex-end;gap:.4vmin;margin-left:1.6vmin;opacity:0;transition:opacity .3s;}
 .cs-melds.on{opacity:1;}
 .cs-melds .re-kan-back{width:var(--cs-tw);height:var(--cs-th);}
-.cs-dora{display:flex;align-items:center;gap:.6vmin;font-size:calc(var(--ui-vmin,7.2px) * 1.7);letter-spacing:.15em;color:rgba(245,237,216,.6);}
+.cs-dora{display:flex;align-items:center;gap:.6vmin;font-size:calc(var(--ui-vmin,7.2px) * 1.7);letter-spacing:.15em;color:rgba(245,237,216,.6);transition:opacity .3s;}
 .cs-dora:empty{display:none;}
+.cs-dora.wait{opacity:0;} /* until a yakuman's name has gone */
 .cs-dora span{margin:0 .6vmin 0 1.4vmin;}
 .cs-yaku{display:flex;flex-wrap:wrap;justify-content:center;gap:1vmin 1.4vmin;max-width:min(110vmin,92vw);}
 .cs-y{display:flex;align-items:baseline;gap:1vmin;padding:.8vmin 1.6vmin;border:1px solid rgba(201,168,76,.35);border-radius:4px;
@@ -3830,10 +3736,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .about-modal{--ui-vmin:clamp(6px,1vmin,10px);width:min(calc(var(--ui-vmin) * 61.11),96vw);height:auto;
   max-width:96vw;max-height:calc(100vh - 48px);}
 #playhistory-modal{width:min(calc(var(--ui-vmin) * 61.11),96vw);}
-/* Never shorter than the lobby card in its profile / Quick Match / Room
-   List state. That card measures 27.73 units + 46.4px (the px part is the
-   card's own fixed spacing — header-row margin, gaps, borders), checked
-   against the real card at --ui-vmin 6/8/9/10 to within 1px. The short
+/* A least height, so small popups don't look squashed. The short
    confirm dialogs centre their contents in the taller box. */
 .about-modal{min-height:min(calc(var(--ui-vmin) * 27.73 + 46.4px),calc(100vh - 48px));}
 .leave-modal{justify-content:center;}
@@ -3906,6 +3809,71 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    disabled buttons. */
 .ready-btn.pressed,.ready-btn.pressed:disabled{--sl-bg:rgba(30,36,32,.92);--sl-bd:rgba(127,209,139,.6);--sl-fg:#8fe0a0;opacity:1;cursor:default;filter:none;}
 .room-card-join{--sl-cut:calc(var(--ui-vmin, 7.2px) * 1);padding-left:calc(var(--ui-vmin, 7.2px) * 2.2);padding-right:calc(var(--ui-vmin, 7.2px) * 2.2);}
+
+/* ── Lobby card (Log In / Sign Up / lobby) ── after the glass surfaces above,
+   which it overrides. Nearly solid instead of blurred: the art behind it
+   moves, and re-blurring that costs phones a lot. Text is never under 1.75
+   units (10-12px at the smallest). */
+#s-lobby .card{padding:calc(var(--ui-vmin) * 3.4) calc(var(--ui-vmin) * 5);-webkit-backdrop-filter:none;backdrop-filter:none;
+  background:linear-gradient(115deg,#b5903f 0%,#ffe9b0 48%,#cfa74d 100%) top/100% 2px no-repeat,rgba(9,20,14,.93);}
+#s-lobby .card-header-row{margin:0 calc(var(--ui-vmin) * -2.2) calc(var(--ui-vmin) * 2);padding:0;gap:calc(var(--ui-vmin) * 1);}
+/* Heading centred on the card, whatever is on either side of it. */
+#s-lobby .card-header-row{display:grid;grid-template-columns:1fr auto 1fr;}
+#s-lobby .card-header-row .lobby-tool{justify-self:end;}
+#s-lobby .back-icon-btn{width:calc(var(--ui-vmin) * 3.6);height:calc(var(--ui-vmin) * 3.6);padding:0;margin:0;background:rgba(255,255,255,.06);
+  border-radius:calc(var(--ui-vmin) * .4);color:rgba(245,237,216,.75);font-size:calc(var(--ui-vmin) * 1.8);}
+#s-lobby .back-icon-btn:hover{background:rgba(255,255,255,.13);color:var(--gl);}
+#s-lobby .card h2{font-size:calc(var(--ui-vmin) * 2.4);white-space:nowrap;letter-spacing:.16em;margin-right:-.16em;color:var(--gl);}
+/* The match bar: mode and players, the rules under them, Change at the end. */
+.match-bar{display:flex;align-items:center;gap:calc(var(--ui-vmin) * 1.4);width:100%;margin-bottom:calc(var(--ui-vmin) * 1.8);
+  padding:calc(var(--ui-vmin) * 1.1) calc(var(--ui-vmin) * 1.6);border:0;border-radius:calc(var(--ui-vmin) * .4);
+  background:rgba(240,208,128,.08);box-shadow:inset 0 0 0 1px rgba(240,208,128,.28);color:var(--cream);
+  font-family:'Noto Sans JP',sans-serif;text-align:left;cursor:pointer;transition:background .15s;}
+.match-now{flex:1;min-width:0;}
+.match-now b{display:block;font:700 calc(var(--ui-vmin) * 1.9)/1.5 'Cinzel Decorative','Noto Serif JP',serif;color:var(--gl);white-space:nowrap;}
+.match-now small{display:block;font-size:calc(var(--ui-vmin) * 1.65);line-height:1.35;color:rgba(245,237,216,.65);}
+.match-change{flex:none;display:flex;align-items:center;gap:.4em;font-size:calc(var(--ui-vmin) * 1.75);color:var(--gl);}
+.match-change svg{width:calc(var(--ui-vmin) * 2.2);height:calc(var(--ui-vmin) * 2.2);}
+.match-bar:not(:disabled):hover,.match-bar:focus-visible{background:rgba(240,208,128,.16);outline:none;}
+/* Waiting room: the room's settings can't be changed. */
+.match-bar:disabled{background:none;box-shadow:none;padding-block:0;text-align:center;cursor:default;margin-bottom:calc(var(--ui-vmin) * 1.4);}
+#s-lobby .ig{margin-bottom:calc(var(--ui-vmin) * 1.6);}
+#s-lobby .profile-error{font-size:calc(var(--ui-vmin) * 1.75);}
+#s-lobby .profile-error:empty{min-height:0;margin:0;}
+#s-lobby .profile-remember-row{font-size:calc(var(--ui-vmin) * 1.85);opacity:.9;margin:0;}
+#s-lobby #lobby-signup-fields .profile-remember-row{display:block;margin-bottom:calc(var(--ui-vmin) * 1.4);line-height:1.5;}
+#s-lobby #lobby-signup-fields .profile-remember-row input{vertical-align:-.25em;margin-right:.3em;}
+#s-lobby #lobby-signup-fields .profile-remember-row a{color:var(--gl);}
+.lobby-login-row{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--ui-vmin) * 1);
+  margin-bottom:calc(var(--ui-vmin) * 1.4);font-size:calc(var(--ui-vmin) * 1.85);}
+.lobby-login-foot{margin-top:calc(var(--ui-vmin) * 1.4);text-align:center;font-size:calc(var(--ui-vmin) * 1.85);color:rgba(245,237,216,.65);}
+#s-lobby .lobby-actions .bp{padding-block:calc(var(--ui-vmin) * 2);font-size:calc(var(--ui-vmin) * 1.75);letter-spacing:.1em;white-space:nowrap;}
+/* You: icon, name, title, and Logout at the far end. */
+#s-lobby .profile-nameplate{margin-bottom:calc(var(--ui-vmin) * 1.8);border:0;border-radius:calc(var(--ui-vmin) * .4);
+  background:var(--glass-tile);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);}
+#s-lobby .pnp-icon{width:calc(var(--ui-vmin) * 5.4);height:calc(var(--ui-vmin) * 5.4);}
+#s-lobby .pnp-name{font-size:calc(var(--ui-vmin) * 2.4);}
+#s-lobby .pnp-title{font-size:calc(var(--ui-vmin) * 1.75);min-height:0;}
+#s-lobby .pnp-title:empty{display:none;}
+.pnp-logout,.lobby-tool{border:0;border-radius:calc(var(--ui-vmin) * .4);background:rgba(255,255,255,.06);color:rgba(245,237,216,.8);
+  font-family:'Noto Sans JP',sans-serif;font-size:calc(var(--ui-vmin) * 1.75);cursor:pointer;transition:background .15s,color .15s;}
+.pnp-logout{flex:none;padding:calc(var(--ui-vmin) * .9) calc(var(--ui-vmin) * 1.4);}
+.pnp-logout:hover,.pnp-logout:focus-visible,.lobby-tool:hover,.lobby-tool:focus-visible{background:rgba(255,255,255,.13);color:var(--gl);outline:none;}
+/* Waiting room */
+#s-lobby .wa{margin-top:0;}
+#s-lobby .wm{font-size:calc(var(--ui-vmin) * 1.9);color:#5fd39a;}
+#s-lobby .slots{margin-top:calc(var(--ui-vmin) * 1.2);}
+#s-lobby .slot .sn{font-size:calc(var(--ui-vmin) * 1.7);letter-spacing:-.01em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+#s-lobby .slot{flex:1 1 0;padding-inline:calc(var(--ui-vmin) * .4);}
+#s-lobby .slot .sd{font-size:calc(var(--ui-vmin) * 1.6);opacity:.9;}
+#s-lobby .cd{font-size:calc(var(--ui-vmin) * 1.85);margin:calc(var(--ui-vmin) * 1.2) 0 0;text-align:center;}
+#s-lobby .invite-link{display:block;width:fit-content;margin:calc(var(--ui-vmin) * .8) auto 0;padding:0;font-size:calc(var(--ui-vmin) * 1.85);color:var(--gl);opacity:1;}
+#s-lobby .ready-btn{margin-top:0;}
+#s-lobby .wa .lobby-actions{margin-top:calc(var(--ui-vmin) * 1.6);}
+/* The profile icon is taller than the icons beside it: centred on them. */
+#s-lobby #user-icon-btn{top:calc(var(--ui-vmin) * .9);}
+.lobby-tool{display:flex;align-items:center;gap:calc(var(--ui-vmin) * .7);padding:calc(var(--ui-vmin) * .9) calc(var(--ui-vmin) * 1.2);}
+.lobby-tool svg{width:calc(var(--ui-vmin) * 2.2);height:calc(var(--ui-vmin) * 2.2);color:var(--gold);}
 
 /* ════════════════════════════════════════════════════════════
    REPLAY VIEWER — #replay-screen (see openReplay in script.js).
@@ -4163,3 +4131,187 @@ body.rp-side-off .rp-tv .rp-side{display:none;}
 .ph-round-watch{border:0;background:rgba(240,208,128,.12);box-shadow:inset 0 0 0 1px rgba(240,208,128,.4);color:var(--gl);cursor:pointer;
   padding:calc(var(--ui-vmin, 7.2px) * .2) calc(var(--ui-vmin, 7.2px) * .8);font-size:calc(var(--ui-vmin, 7.2px) * 1.05);font-weight:700;white-space:nowrap;}
 .ph-round-watch:hover{background:rgba(240,208,128,.22);}
+
+/* ════════════════════════════════════════════════════════════
+   3D TABLE — body.t3d while table3d.js is drawing the table
+   (syncTable3d in script.js), live and in replays. The 2D table stays in
+   place, hidden, and
+   .felt becomes a plain full-size layer over the canvas that carries the
+   nameplates, action buttons and my own call glow. --t3-rack is how much of
+   the bottom my 3D hand takes; --t3x/--t3y are each nameplate's
+   centre (both set by placeTable3dOverlays).
+   ════════════════════════════════════════════════════════════ */
+.t3-canvas{position:absolute;inset:0;width:100%;height:100%;display:none;touch-action:manipulation;outline:none;-webkit-tap-highlight-color:transparent;}
+body.t3d{--t3-u:clamp(6px,1vmin,10px);--t3-gap:calc(var(--t3-u) * 1.2);}
+body.t3d .t3-canvas{display:block;}
+/* Until the 3D table has loaded: a short note, not the 2D one. */
+body.t3-wait :is(.wood-table,.felt),body.t3-wait :is(.wood-table,.felt) *{visibility:hidden!important;}
+body.t3-wait .table::after{content:'準備中';position:absolute;inset:0;display:grid;place-items:center;
+  font:700 calc(clamp(6px,1vmin,10px) * 3)/1 'Noto Serif JP',serif;letter-spacing:.3em;color:var(--gold);}
+body.t3d .wood-table{visibility:hidden;}
+body.t3d .felt{inset:0;width:auto;height:auto;transform:none;background:none;box-shadow:none;pointer-events:none;}
+body.t3d .ctr,body.t3d .dz,body.t3d .felt>[class^="pa-"],body.t3d .mr,body.t3d .kita-strip{visibility:hidden;}
+/* The plate has one fixed size here, and placeTable3dOverlays scales it to the
+   screen (--np-zoom, see plateScale). It measures at once, so the size must not
+   animate. */
+body.t3d .np{pointer-events:auto;zoom:var(--np-zoom,1);transition:background .25s;}
+/* Slightly see-through, except the skins from the Store. */
+body.t3d .np:not([class*="np-skin-"]){background:rgba(20,20,20,.85);text-shadow:0 0 .25em #000;}
+body.t3d .np.active:not([class*="np-skin-"]){background:rgba(34,34,34,.85);}
+/* Every plate is the same size, whatever the name and title in it: room for a
+   10-letter name (--np-name is .pname's size) over a two-line title. Longer or
+   wider ones shrink to fit (fitNameplateText). */
+body.t3d .np{--table-size:688px;--np-name:8px;height:calc(var(--np-name) * 3.85);box-sizing:border-box;}
+body.t3d .np .wb+div{width:calc(var(--np-name) * 6);}
+body.t3d .np :is(.pname,.ptitle){max-width:100%;}
+body.t3d .np .btag{line-height:1.2;}
+body.t3d .np-wrap-t,body.t3d .np-wrap-l,body.t3d .np-wrap-r,body.t3d .np-inner{position:absolute;inset:0 auto auto 0;
+  transform:translate(calc(var(--t3x,0px) - 50%),calc(var(--t3y,0px) - 50%));}
+body.t3d .np-inner{z-index:20;}
+body.t3d .np-flip{transform:none;}
+/* Mine: the plate on the felt above the left end of my hand, the buttons
+   centred above it, over whatever lies there (placeTable3dButtons), and the
+   tile pickers above the buttons. */
+body.t3d .np-wrap-b{inset:0;display:block;}
+body.t3d #actbar{position:absolute;left:50%;bottom:var(--t3-act,0px);
+  transform:translateX(-50%);width:max-content;max-width:94%;justify-content:center;gap:calc(var(--t3-ba) * .1);}
+/* Buttons as tall as this everywhere, in the row and in its pickers: a fixed
+   share of the screen (the same measure as plateScale's), with no upper limit,
+   so they keep their size next to the tiles and nameplates. */
+body.t3d{--t3-ba:max(22px,calc(min(100vw,177.78vh) * .034));}
+body.t3d :is(#actbar,.chi-picker) .ba{--ba-h:var(--t3-ba);font-size:calc(var(--ba-h) * .41);}
+/* Its tiles, just taller than the buttons. !important: mkEl writes the 2D
+   table's tile size on each one. */
+body.t3d .chi-picker .tmd{width:calc(var(--t3-ba) * .87)!important;height:calc(var(--t3-ba) * 1.2)!important;}
+body.t3d .chi-picker .tmd svg{width:100%;height:100%;}
+body.t3d .declare-picker{max-width:min(90vw,calc(var(--t3-ba) * 9));gap:calc(var(--t3-ba) * .25);}
+body.t3d .declare-picker-msg{font-size:max(11px,calc(var(--t3-ba) * .36));}
+body.t3d .chi-picker{bottom:calc(var(--t3-act,0px) + var(--t3-act-h,0px) + var(--t3-gap) * 2);}
+body.t3d .cg-edge.cg-b{bottom:var(--t3-rack,0px);}
+/* My hand spans the bottom of the screen, so the chat moves to the top
+   right, with its help buttons and popups hanging below it. */
+body.t3d .chat-bar{inset:calc(36px + var(--t3-gap)) var(--t3-gap) auto auto;}
+/* Phones on their side get the usual chat size, also under 600px wide, so the
+   table has room between the page's panels. */
+body.t3d .chat-bar{--ui-vmin:clamp(6px,1vmin,10px);}
+body.t3d .chat-input{flex:none;width:calc(var(--ui-vmin) * 16);font-size:calc(var(--ui-vmin) * 1.667);}
+body.t3d .assist-bar{left:auto;right:0;bottom:auto;top:calc(100% + var(--t3-gap) * .6);}
+body.t3d .chat-color-picker,body.t3d .chat-panel{bottom:auto;left:auto;right:var(--t3-gap);top:calc(36px + var(--t3-gap) * 3 + var(--t3-u) * 9);}
+
+/* ════════════════════════════════════════════════════════════
+   LANDSCAPE ONLY — while the window is upright (a phone held in portrait, a
+   tall browser window) .turn covers the whole game and asks for it to be
+   turned or widened. The installed app also opens in landscape by itself
+   (orientation in manifest.webmanifest).
+   ════════════════════════════════════════════════════════════ */
+.turn{display:none;position:fixed;inset:0;z-index:100000;}
+@media (orientation:portrait){
+  .turn{--u:clamp(6px,1.9vmin,12px);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:calc(var(--u) * 1.6);padding:calc(var(--u) * 3);text-align:center;background:var(--bg-theme),#0a1a11;}
+}
+.turn-phone{width:calc(var(--u) * 9);height:calc(var(--u) * 16);margin-bottom:calc(var(--u) * 1.5);display:grid;place-items:center;
+  border:calc(var(--u) * .3) solid var(--gold);border-radius:calc(var(--u) * 1.4);animation:turn-phone 3.2s ease-in-out infinite;}
+.turn-phone i{font:700 calc(var(--u) * 4.4)/1 'Noto Serif JP',serif;color:var(--gl);}
+@keyframes turn-phone{0%,20%{transform:rotate(0)}50%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+.turn-jp{font:900 calc(var(--u) * 5)/1.1 'Noto Serif JP',serif;letter-spacing:.12em;margin-right:-.12em;color:var(--cream);}
+.turn-title{font:700 calc(var(--u) * 2.5)/1.3 'Noto Sans JP',sans-serif;color:var(--gl);}
+.turn p{font-size:calc(var(--u) * 1.9);line-height:1.5;color:rgba(245,237,216,.72);}
+.turn .turn-live{display:none;color:var(--cream);}
+body:not(.rp-live):has(#s-game:not(.hidden)) .turn .turn-live{display:block;}
+.turn-btn{margin-top:calc(var(--u) * 1.2);padding:calc(var(--u) * 1.4) calc(var(--u) * 4);border:0;background:var(--gold);color:#1b1206;
+  font:700 calc(var(--u) * 2.2)/1.2 'Noto Sans JP',sans-serif;cursor:pointer;}
+.turn-btn[hidden]{display:none;}
+.turn-btn:focus-visible{outline:calc(var(--u) * .3) solid var(--cream);outline-offset:calc(var(--u) * .3);}
+.turn-mouse{display:none;}
+@media (hover:hover) and (pointer:fine){.turn-touch{display:none;}.turn-mouse{display:inline;}
+  .turn-phone{width:calc(var(--u) * 13);}}
+@media (prefers-reduced-motion:reduce){.turn-phone{animation:none;transform:rotate(-90deg);}}
+/* A phone on its side is only 320-430px tall. Lobby: a smaller logo, and the
+   card gets the full height (it scrolls if it needs more). The room on its
+   right is for the icons in the corner. */
+@media (max-height:480px) and (orientation:landscape){
+  #s-lobby{padding:calc(var(--ui-vmin) * 1) calc(var(--ui-vmin) * 28) calc(var(--ui-vmin) * 1) max(calc(var(--ui-vmin) * 3),4vw);}
+  #s-lobby .st-logo{font-size:calc(var(--ui-vmin) * 9);letter-spacing:calc(var(--ui-vmin) * .8);}
+  #s-lobby .st-sub i{display:none;}
+  #s-lobby .st-sub span{font-size:calc(var(--ui-vmin) * 1.75);letter-spacing:.42em;}
+  #s-lobby .card{max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding-block:calc(var(--ui-vmin) * 1.8);}
+}
+/* Android Chrome with its address bar showing, and the smallest iPhones. */
+@media (max-height:310px) and (orientation:landscape),(max-height:340px) and (max-width:700px) and (orientation:landscape){
+  #s-lobby .card{padding-block:calc(var(--ui-vmin) * 1.4);}
+  #s-lobby .card-header-row{margin-bottom:calc(var(--ui-vmin) * 1.3);}
+  #s-lobby .ig{margin-bottom:calc(var(--ui-vmin) * 1.2);}
+  .match-bar:disabled{margin-bottom:calc(var(--ui-vmin) * .5);}
+  #s-lobby .slot{min-height:0;}
+  #s-lobby .slot .s-icon{width:calc(var(--ui-vmin) * 5.4);height:calc(var(--ui-vmin) * 5.4);}
+}
+/* Narrower still (iPhone SE and mini): the card goes under the icons instead. */
+@media (max-height:480px) and (max-width:700px) and (orientation:landscape){
+  #s-lobby{padding:calc(var(--ui-vmin) * 7.5) calc(var(--ui-vmin) * 2) calc(var(--ui-vmin) * 1) calc(var(--ui-vmin) * 3);}
+}
+/* A drawn round lists up to four hands above the standings: side by side here,
+   so the scores show without scrolling. */
+@media (max-height:480px) and (orientation:landscape){
+  .rec.re-standings.re-strips{width:min(94vw,calc(var(--ui-vmin) * 132));max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:calc(var(--ui-vmin) * 2);align-items:center;align-content:center;}
+  .rec.re-standings.re-strips>*{grid-column:1/-1;}
+  .rec.re-standings.re-strips{padding-inline:calc(var(--ui-vmin) * 1);padding-bottom:0;}
+  .rec.re-standings.re-strips .re-st-head{height:calc(var(--ui-vmin) * 11);margin-bottom:calc(var(--ui-vmin) * .4);}
+  .rec.re-standings.re-strips .re-st-kanji{font-size:calc(var(--ui-vmin) * 5);}
+  /* Too tall after all: start at the title instead of cutting it off. */
+  #s-end{justify-content:safe center;}
+  /* The scores and what goes under them (the button too) share the right
+     column, centred against the hands on the left. */
+  .rec.re-standings.re-strips{grid-template-rows:auto 1fr repeat(5,auto) 1fr;}
+  .rec.re-standings.re-strips>.re-tenpai{grid-area:2/1/-1/2;margin:0;}
+  .rec.re-standings.re-strips>:is(.st,.re-carryover,.coin-reward,.reb,#play-again-status){grid-column:2;min-width:0;}
+  .rec.re-standings.re-strips>.st{grid-row:3;}
+  .rec.re-standings.re-strips>.re-carryover{grid-row:4;}
+  .rec.re-standings.re-strips>.coin-reward{grid-row:5;}
+  .rec.re-standings.re-strips>.reb{grid-row:6;}
+  .rec.re-standings.re-strips>#play-again-status{grid-row:7;}
+  .rec.re-standings.re-strips .re-tenpai-row{gap:calc(var(--ui-vmin) * .5);padding:calc(var(--ui-vmin) * .8) calc(var(--ui-vmin) * 2);}
+  .rec.re-standings.re-strips .st tr{padding-left:calc(var(--ui-vmin) * 2);padding-right:calc(var(--ui-vmin) * 2);}
+  .rec.re-standings.re-strips .re-tag{font-size:0;padding:.25em .5em;}
+  .rec.re-standings.re-strips .re-tag b{margin-right:0;font-size:calc(var(--ui-vmin) * 1.4);}
+}
+@media (max-height:480px) and (max-width:700px) and (orientation:landscape){
+  .rec.re-standings.re-strips .re-tenpai-row{padding-inline:calc(var(--ui-vmin) * .6);}
+  .rec.re-standings.re-strips .re-ord{display:none;}
+  .rec.re-standings.re-strips .st td:last-child{min-width:calc(var(--ui-vmin) * 5);}
+}
+/* Start menu: pulled together so the footer clears the last item. */
+@media (max-height:360px) and (orientation:landscape){
+  .st-logo{font-size:calc(var(--ui-vmin) * 12);}
+  .st-menu{margin-top:calc(var(--ui-vmin) * 2.5);}
+  .st-mi{height:calc(var(--ui-vmin) * 7.5);}
+  .st-foot{bottom:calc(var(--ui-vmin) * 2);}
+}
+/* Standings and final results: the buttons (View Results on the last hand,
+   Play Again / Leave Room) stay in view under the rows. */
+@media (max-height:400px) and (orientation:landscape){
+  .rec.re-standings{padding-bottom:0;}
+  .rec.re-standings .re-st-head{height:calc(var(--ui-vmin) * 11);margin-bottom:0;}
+  .rec.re-standings .re-st-kanji{font-size:calc(var(--ui-vmin) * 5);}
+  .rec.re-standings .reb{margin-top:calc(var(--ui-vmin) * 1.2);}
+}
+/* Android Chrome with its address bar showing: the heading goes on one line. */
+@media (max-height:310px) and (orientation:landscape){
+  .rec.re-standings .re-st-head,.rec.re-standings.re-strips .re-st-head{height:calc(var(--ui-vmin) * 6);}
+  .rec.re-standings .re-st-text{flex-direction:row;gap:calc(var(--ui-vmin) * 2);}
+  .rec.re-standings .re-st-kanji,.rec.re-standings.re-strips .re-st-kanji{font-size:calc(var(--ui-vmin) * 4);}
+  .rec.re-standings .st{gap:calc(var(--ui-vmin) * .5);}
+  .rec.re-standings .st tr{padding-block:calc(var(--ui-vmin) * .5);}
+  .rec.re-standings.re-strips .re-tenpai{gap:calc(var(--ui-vmin) * .5);}
+  .rec.re-standings.re-strips .re-tenpai-row{gap:calc(var(--ui-vmin) * .2);padding-block:calc(var(--ui-vmin) * .4);}
+}
+/* Win cutscene: the yaku use the free width beside them instead of stacking
+   up, and the lines sit closer, so a hand with many yaku still fits (csFit in
+   script.js shrinks what is left over). */
+@media (max-height:480px) and (orientation:landscape){
+  .cs-yaku{max-width:92vw;gap:calc(var(--ui-vmin) * .8) calc(var(--ui-vmin) * 1.2);}
+  .cs-y{padding-block:calc(var(--ui-vmin) * .3);}
+}
+@media (max-height:360px) and (orientation:landscape){
+  .cs-reveal{gap:1.6vmin;padding-block:2vmin;}
+}
