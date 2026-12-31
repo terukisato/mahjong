@@ -4,6 +4,10 @@
 // Run with: node --test server/analysis.test.js
 const assert = require('assert');
 const { test } = require('node:test');
+// room.js reads stats: give it a database of its own, set BEFORE requiring it.
+// Sharing ./data made test files that run side by side trip over each other in
+// a fresh checkout ("database is locked").
+process.env.DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'mj-analysis-test-'));
 const { key } = require('./mahjong');
 const R = require('./replay');
 const { analyzeGame } = require('./analysis');
