@@ -14,6 +14,31 @@
 // no comments inside the list).
 const RELEASE_NOTES=[
   {
+    version:"0.19.0",
+    date:"2026-12-31",
+    new:[
+      "A 3D table: every game is now played on a 3D table, seen from your seat. Replays use it too, with everyone's hands laid open.",
+      "A new design for the whole tile set.",
+      "Emoji reactions now play an effect around your hand, such as flames for fire and floating hearts for love.",
+      "A full-screen button on Android phones, for more room to play.",
+    ],
+    improved:[
+      "Janshin is now played sideways only. If you hold your phone upright, it asks you to turn it.",
+      "Login, lobby and waiting room have a new look that matches the start screen. \"Play as Guest\" is now a full button, and tapping the match bar opens Match Settings.",
+      "The Store is easier to read, with bigger names and prices and a colour for each rarity.",
+      "The centre panel shows points in bigger numbers and lights up beside whoever's turn it is.",
+      "Pon, Chi, Kan, Riichi and the other buttons now appear just above your hand, and are bigger on large screens.",
+      "Nameplates are the same size for every player and stay in one place all game.",
+      "When someone wins with a yakuman, you see the hand first, then the effect, then the dora and yaku.",
+      "The discard sound now plays as the tile lands, and setting aside a North tile has a sound too.",
+      "New usernames can be up to 10 characters. If yours is longer, you can keep it.",
+      "The Chonbo rule has been taken out of Match Settings for now.",
+    ],
+    fixed:[
+      "On phones, the View Results button and long lists of yaku no longer run off the screen.",
+    ],
+  },
+  {
     version:"0.18.2",
     date:"2026-11-19",
     improved:[
