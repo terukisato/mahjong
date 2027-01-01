@@ -7397,25 +7397,68 @@ function _leaveGame(){
   playLobbyMusic();
 }
 
-// Traps the phone/browser back button so it can't silently exit a game in
-// progress — a stray back gesture (very easy to hit by accident on mobile,
-// where it's a thin edge swipe rather than a deliberate button) used to pop
-// this SPA's only history entry and close/exit the app outright, with no
-// chance to reconsider. Pairs with the existing leave-confirmation flow
-// above instead of adding a second one: works by keeping one extra "guard"
-// history entry pushed ahead of the page's real load — a back press pops
-// it (firing popstate) and, while a game is in progress, this immediately
-// re-pushes a fresh guard in its place, so the SPA never actually
-// navigates anywhere and the back press instead surfaces the same
-// confirmation the top-bar Leave button uses. Once the player isn't in a
-// game, popstate is left alone (no guard re-pushed), so back behaves
-// normally again — e.g. actually exiting to the home screen/closing the
-// tab, which is the outcome a back press should have outside a game.
-history.pushState({janshinGuard:true},'');
+// The back button asks before it leaves: "Leave Game?" during a match (the
+// same prompt as the top bar's Leave), "Exit Janshin?" everywhere else. A
+// stray back gesture is easy to make on a phone, and it used to close the game
+// outright.
+//
+// It works by keeping one extra "guard" history entry on top of the page's own:
+// back only pops the guard, which fires popstate. Browsers ignore a guard that
+// was added before the player ever touched the page, so back still leaves at
+// once if it is the very first thing they do. While the exit prompt is open the
+// guard is gone, so a second back really leaves; Stay puts it back.
+const atGuard=()=>!!history.state?.janshinGuard;
+const putGuard=()=>{ if(!atGuard()) history.pushState({janshinGuard:true},''); };
+// Between rounds inGame is off for a few seconds, but the match is still on.
+const matchOn=()=>inGame||!!activeGameResume;
+const inWaitingRoom=()=>$('wa').style.display==='block';
+let exiting=false;
+putGuard();
 window.addEventListener('popstate',()=>{
-  if(!inGame) return;
-  history.pushState({janshinGuard:true},'');
-  showLeaveConfirm();
+  if(exiting) return;
+  if(atGuard()){ closeExitPrompt(); return; } // came back with the forward button
+  onBack();
+});
+function onBack(){
+  if(matchOn()){ putGuard(); showLeaveConfirm(); }
+  else askExit();
+}
+function askExit(){
+  $('exit-message').textContent=inWaitingRoom()?'You will also leave this room.':'Do you want to close the game?';
+  $('exit-yes').style.display='';
+  $('exit-modal').classList.add('visible');
+  $('exit-backdrop').classList.add('visible');
+}
+function closeExitPrompt(){
+  $('exit-modal').classList.remove('visible');
+  $('exit-backdrop').classList.remove('visible');
+}
+function stayInApp(){
+  exiting=false;
+  closeExitPrompt();
+  putGuard();
+}
+// A page can't always close itself: with nothing before it in the history only
+// the player can, so if we are still here, say how.
+async function exitApp(){
+  exiting=true;
+  if(atGuard()){
+    history.back();
+    await new Promise(r=>{ addEventListener('popstate',r,{once:true}); setTimeout(r,500); });
+  }
+  window.close();
+  history.back();
+  setTimeout(()=>{
+    if(!exiting) return;
+    exiting=false;
+    $('exit-yes').style.display='none';
+    $('exit-message').textContent=matchMedia('(pointer:coarse)').matches?'Go back once more to close Janshin.':'You can close this tab now.';
+  },700);
+}
+// Closing the tab or refreshing: only the browser may ask then, in its own
+// words. Kept to when there is something to lose.
+window.addEventListener('beforeunload',e=>{
+  if(!exiting&&(matchOn()||inWaitingRoom())) e.preventDefault();
 });
 
 
@@ -10660,9 +10703,20 @@ $('about-version').onclick=handleVersionTap;
 // screen for that) also get a button, which works even with rotation locked,
 // and one in the game's top bar (#bfull) that hides the browser's own bars:
 // those take about a quarter of the height of a phone on its side.
+// The same phones also go full screen and sideways by themselves on the first
+// tap (a page may not do it without one), unless the player switched it off.
 {
   const canFull=matchMedia('(pointer:coarse)').matches&&document.fullscreenEnabled&&!!screen.orientation?.lock;
   const goFull=async()=>{ if(!document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI:'hide'}); };
+  // Opened from the home screen it already fills the screen (manifest).
+  const appFull=matchMedia('(display-mode:fullscreen)').matches;
+  let autoFull=canFull&&!appFull, byButton=false;
+  document.addEventListener('click',async e=>{
+    // Not on a text box: the change of size would put the keyboard away.
+    if(!autoFull||document.fullscreenElement||e.target.closest('#bfull,#turn-btn,#exit-yes,input,textarea,select')) return;
+    try{ await goFull(); }catch(err){ autoFull=false; return; }
+    screen.orientation.lock('landscape').catch(()=>{});
+  });
   const upright=matchMedia('(orientation:portrait)');
   // Put the keyboard away, or it would stay up over the notice.
   const onTurn=()=>{ if(upright.matches) document.activeElement?.blur?.(); };
@@ -10675,14 +10729,14 @@ $('about-version').onclick=handleVersionTap;
       await screen.orientation.lock('landscape');
     }catch(e){
       // Not allowed here after all: leave them the instructions.
-      btn.hidden=true;
+      btn.hidden=true; byButton=true;
       if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
     }
   };
   const full=$('bfull');
-  full.hidden=!canFull;
+  full.hidden=!canFull||appFull;
   full.onclick=async()=>{
-    if(document.fullscreenElement){ document.exitFullscreen().catch(()=>{}); return; }
+    if(document.fullscreenElement){ byButton=true; document.exitFullscreen().catch(()=>{}); return; }
     try{ await goFull(); }catch(e){ toast('Full screen is not available here'); return; }
     // Already sideways, so staying full screen is still worth it if this fails.
     screen.orientation.lock('landscape').catch(()=>{});
@@ -10690,8 +10744,27 @@ $('about-version').onclick=handleVersionTap;
   // Also left with the phone's own back gesture, so follow the real state.
   document.addEventListener('fullscreenchange',()=>{
     const on=!!document.fullscreenElement, label=on?'Exit full screen':'Full screen';
+    // Left with our own button: don't pull them back in. Otherwise it was the
+    // phone's back gesture, which leaves full screen before anything else, so
+    // ask now; or the game went to the background. The next tap (Stay, for
+    // one) is full screen again.
+    if(!on&&byButton) autoFull=false;
+    else if(!on) setTimeout(()=>{
+      if(!document.fullscreenElement&&document.visibilityState==='visible'&&document.hasFocus()) onBack();
+    },300);
+    byButton=false;
     full.classList.toggle('on',on); full.title=label; full.setAttribute('aria-label',label);
   });
+  // iPhone and iPad let no page do either, but the game has no browser bars
+  // when opened from the home screen (navigator.standalone: theirs only).
+  const tips=document.querySelectorAll('.home-tip');
+  const inBrowser=navigator.standalone===false&&navigator.maxTouchPoints>0;
+  let tipOff=false; try{ tipOff=localStorage.getItem('mj-home-tip')==='off'; }catch(e){}
+  tips.forEach(el=>{ el.hidden=!inBrowser||tipOff; });
+  $('home-tip-close').onclick=()=>{
+    tips.forEach(el=>{ el.hidden=true; });
+    try{ localStorage.setItem('mj-home-tip','off'); }catch(e){}
+  };
 }
 $('bfind').onclick=findMatch;
 $('bready').onclick=pressReady;

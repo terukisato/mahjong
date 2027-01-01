@@ -45,12 +45,19 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    multiplies this ONE variable, so they all stay proportional to each
    other at any resolution instead of each hitting its own px cap at a
    different screen size. */
-/* Logo left, where the start screen has it, card right over the same art
-   (background: see #s-start). Past 180 units wide the two stop drifting
-   apart. */
-#s-lobby{--ui-vmin:clamp(6px,1vmin,10px);justify-content:space-between;gap:calc(var(--ui-vmin) * 5);overflow:hidden;
-  padding:0 max(11vw,calc(100vw - var(--ui-vmin) * 180)) 0 calc(var(--ui-vmin) * 16.25);}
+/* Card right over the start screen's art (background: see #s-start), logo in
+   the middle of the space left of it. --lobby-r is the room right of the card;
+   past 180 units wide it grows, so the two stop drifting apart.
+   --logo (the logo's font size) goes with the card's own unit, and is never
+   more than about 70% of that space wide (the two kanji are 2.1em). */
+#s-lobby{--ui-vmin:clamp(6px,1vmin,10px);--lobby-r:max(11vw,calc(100vw - var(--ui-vmin) * 180));overflow:hidden;padding:0 var(--lobby-r) 0 0;
+  --logo:min(calc(var(--card-u) * 16),calc((100vw - var(--card-u) * 61.11 - var(--lobby-r)) * .33));}
 #s-lobby .logo,#s-lobby .card{position:relative;z-index:2;flex:none;}
+#s-lobby .logo{margin:0 auto;}
+#s-lobby .st-logo{font-size:var(--logo);letter-spacing:.09em;margin-right:-.09em;}
+#s-lobby .st-sub{gap:calc(var(--logo) * .125);margin-top:calc(var(--logo) * .05);}
+#s-lobby .st-sub span{font-size:max(calc(var(--ui-vmin) * 1.75),calc(var(--logo) * .125));}
+#s-lobby .st-sub i{flex:1;width:auto;height:calc(var(--logo) * .027);}
 #s-lobby .st-art{opacity:.75;}
 /* Start-press kanji burst — a brief brighten+scale flash on the 雀心
    characters, layered on top of the screen-out fade (see enterLobby()).
@@ -3780,7 +3787,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 /* The scale unit of the lobby card and the popups. Larger than the rest of the
    lobby's, so they aren't lost on a computer screen; width-bound on squarer
    screens, where the logo needs its room. Phones stay at the 6px floor. */
-:root{--card-u:clamp(6px,min(1.5vmin,.8vw),12px);}
+:root{--card-u:clamp(6px,min(1.3vmin,.7vw),10.4px);}
 /* Every popup is the lobby card's size: same scale unit (--card-u), same width formula (.card), so the popup and everything in it
    render at the card's scale. Height fits the content like the card does,
    capped to the screen; long content scrolls in .about-body. Overrides the
@@ -4276,17 +4283,22 @@ body:not(.rp-live):has(#s-game:not(.hidden)) .turn .turn-live{display:block;}
 .turn-btn[hidden]{display:none;}
 .turn-btn:focus-visible{outline:calc(var(--u) * .3) solid var(--cream);outline-offset:calc(var(--u) * .3);}
 .turn-mouse{display:none;}
+/* How to lose the browser bars on an iPhone: on .turn, and in the corner of
+   the start screen, where the ✕ has its own place beside the text. */
+.home-tip svg{width:1.25em;height:1.25em;vertical-align:-.2em;color:var(--gl);}
+.home-tip b{color:var(--gl);font-weight:700;}
+.home-tip[hidden]{display:none;}
+.st-tip{position:absolute;z-index:2;max-width:46vw;right:calc(var(--ui-vmin) * 3);top:calc(var(--ui-vmin) * 3);display:flex;align-items:center;
+  gap:calc(var(--ui-vmin) * 1);padding-left:calc(var(--ui-vmin) * 2);background:rgba(0,0,0,.45);border:calc(var(--ui-vmin) * .15) solid rgba(201,168,76,.35);
+  font-size:calc(var(--ui-vmin) * 1.9);line-height:1.4;color:var(--cream);}
+.st-tip button{flex:none;width:calc(var(--ui-vmin) * 5.5);height:calc(var(--ui-vmin) * 5.5);border:0;background:none;color:inherit;font-size:1.1em;cursor:pointer;}
 @media (hover:hover) and (pointer:fine){.turn-touch{display:none;}.turn-mouse{display:inline;}
   .turn-phone{width:calc(var(--u) * 13);}}
 @media (prefers-reduced-motion:reduce){.turn-phone{animation:none;transform:rotate(-90deg);}}
-/* A phone on its side is only 320-430px tall. Lobby: a smaller logo, and the
-   card gets the full height (it scrolls if it needs more). The room on its
+/* A phone on its side is only 320-430px tall. Lobby: the card gets the full height (it scrolls if it needs more). The room on its
    right is for the icons in the corner. */
 @media (max-height:480px) and (orientation:landscape){
-  #s-lobby{padding:calc(var(--ui-vmin) * 1) calc(var(--ui-vmin) * 28) calc(var(--ui-vmin) * 1) max(calc(var(--ui-vmin) * 3),4vw);}
-  #s-lobby .st-logo{font-size:calc(var(--ui-vmin) * 9);letter-spacing:calc(var(--ui-vmin) * .8);}
-  #s-lobby .st-sub i{display:none;}
-  #s-lobby .st-sub span{font-size:calc(var(--ui-vmin) * 1.75);letter-spacing:.42em;}
+  #s-lobby{--lobby-r:calc(var(--ui-vmin) * 28);padding-block:calc(var(--ui-vmin) * 1);}
   #s-lobby .card{max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding-block:calc(var(--ui-vmin) * 1.8);}
 }
 /* Android Chrome with its address bar showing, and the smallest iPhones. */
@@ -4300,7 +4312,9 @@ body:not(.rp-live):has(#s-game:not(.hidden)) .turn .turn-live{display:block;}
 }
 /* Narrower still (iPhone SE and mini): the card goes under the icons instead. */
 @media (max-height:480px) and (max-width:700px) and (orientation:landscape){
-  #s-lobby{padding:calc(var(--ui-vmin) * 7.5) calc(var(--ui-vmin) * 2) calc(var(--ui-vmin) * 1) calc(var(--ui-vmin) * 3);}
+  #s-lobby{--lobby-r:calc(var(--ui-vmin) * 2);padding-top:calc(var(--ui-vmin) * 7.5);}
+  #s-lobby .st-sub i{display:none;}
+  #s-lobby .st-sub span{letter-spacing:.42em;}
 }
 /* The strip (chonbo, nagashi, nobody tenpai) and the standings: side by side
    here, so the scores show without scrolling. */

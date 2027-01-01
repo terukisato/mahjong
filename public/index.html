@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>雀心 - Janshin</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Cinzel+Decorative:wght@400;700&family=Noto+Sans+JP:wght@300;400;700&family=Yuji+Syuku&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=0.19.1">
+<link rel="stylesheet" href="/style.css?v=0.19.2">
 <!-- three.js, hosted here, for the 3D table (loadTable3d in script.js). -->
 <script type="importmap">{"imports":{"three":"/vendor/three-0.169.0/three.module.min.js"}}</script>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -95,6 +95,7 @@
   <p class="turn-live">Your game is still running.</p>
   <p class="turn-touch turn-help">If the screen doesn’t turn, switch off rotation lock.</p>
   <button class="turn-btn" id="turn-btn" type="button" hidden>Play sideways</button>
+  <p class="home-tip" hidden><span>Full screen: tap <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/></svg> Share, then <b>Add to Home Screen</b></span></p>
 </div>
 <div class="bg"></div><div class="bgg"></div>
 
@@ -165,6 +166,8 @@
   </div>
   <!-- #start-version: the version + a "What's new" link (initReleaseNotes). -->
   <div class="st-foot"><span>© 2026 雀心 - Janshin</span><span id="start-version"></span></div>
+  <!-- iPhone and iPad only (script.js): the one way to lose the browser bars there. -->
+  <div class="home-tip st-tip" hidden><span>Full screen: tap <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/></svg> Share, then <b>Add to Home Screen</b></span><button type="button" id="home-tip-close" aria-label="Hide this tip">✕</button></div>
 </div>
 
 <!-- About modal -->
@@ -1131,6 +1134,17 @@
   </div>
 </div>
 
+<!-- Exit prompt: the back button outside a game (askExit in script.js). -->
+<div id="exit-backdrop" class="about-backdrop" onclick="stayInApp()"></div>
+<div id="exit-modal" class="about-modal leave-modal" role="dialog" aria-modal="true" aria-labelledby="exit-title">
+  <div class="about-title" id="exit-title">Exit Janshin?</div>
+  <div class="about-body"><p id="exit-message"></p></div>
+  <div class="leave-actions">
+    <button class="leave-btn-confirm" data-kj="出" id="exit-yes" onclick="exitApp()">Exit</button>
+    <button class="leave-btn-stay" data-kj="留" onclick="stayInApp()">Stay</button>
+  </div>
+</div>
+
 <!-- Generic yes/no confirm — reuses the leave-modal's compact two-button
      layout. Body text and the confirm handler are set at call time by
      uiConfirm() in script.js. -->
@@ -1755,9 +1769,9 @@
   </div>
 </div>
 
-<script src="/release-notes.js?v=0.19.1"></script>
-<script src="/tiles.js?v=0.19.1"></script>
-<script src="/handfx.js?v=0.19.1"></script>
-<script src="/script.js?v=0.19.1"></script>
+<script src="/release-notes.js?v=0.19.2"></script>
+<script src="/tiles.js?v=0.19.2"></script>
+<script src="/handfx.js?v=0.19.2"></script>
+<script src="/script.js?v=0.19.2"></script>
 </body>
 </html>

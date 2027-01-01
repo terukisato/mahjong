@@ -14,6 +14,16 @@
 // no comments inside the list).
 const RELEASE_NOTES=[
   {
+    version:"0.19.2",
+    date:"2027-01-01",
+    improved:[
+      "On Android phones, Janshin now goes full screen and sideways on your first tap. Opened from the home screen, it also hides the phone's status bar.",
+      "On iPhone and iPad, the start screen shows how to add Janshin to your home screen, so you can play without the browser bars.",
+      "Going back now asks before it closes Janshin, and closing or refreshing the page asks first if you are in a game or a room.",
+      "The logo and the window on the log in and lobby screens are now balanced in size, and menu windows are slightly smaller on computers.",
+    ],
+  },
+  {
     version:"0.19.1",
     date:"2027-01-01",
     new:[
