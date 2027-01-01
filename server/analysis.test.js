@@ -82,7 +82,10 @@ for (const n of [4, 3]) {
     const { replay, checked } = playBotGame(n);
     assert.ok(replay, 'game should finish and hand a replay to recordGame');
     assert.strictEqual(replay.rounds.length, checked);
-    assert.ok(checked >= n, 'tonpuu plays at least one round per dealer');
+    // Each dealer gets a turn, unless someone drops below zero first (tobi),
+    // which ends the game at once. Random deals do that about once in 75 games.
+    const bust = replay.rounds.at(-1).res.scores.some(x => x < 0);
+    assert.ok(checked >= n || bust, 'tonpuu plays at least one round per dealer, unless a player goes bust');
     for (const r of replay.rounds) assert.ok(r.res && r.res.reason, 'each round carries its result');
     const a = analyzeGame(replay, 0, Array.from({ length: n }, (_, i) => `Bot${i}`));
     assert.strictEqual(a.rounds.length, replay.rounds.length);
