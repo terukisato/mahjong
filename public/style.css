@@ -1687,11 +1687,6 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .sp-label-clickable{cursor:pointer;transition:color .15s;}
 .sp-label-clickable:hover{color:var(--gold);}
 .player-card-loading{text-align:center;color:rgba(245,237,216,.5);padding:calc(var(--ui-vmin, 7.2px) * 1.111) 0;}
-/* Reuses .up-nameplate's card look wholesale (same border/background/tier
-   shine as the User Profile hub's own nameplate) inside #player-card-modal
-   — just cancels .about-title's fixed modal-header spacing/centring, which
-   would otherwise fight the nameplate's own flex layout and margins. */
-.player-card-nameplate{margin:0 0 calc(var(--ui-vmin, 7.2px) * 1.111) 0;text-align:left;}
 
 /* In-game nameplate click popover (see openPlayerCardInGame/
    renderPlayerPopover in script.js) — a small anchored card, NOT a modal:
@@ -2035,13 +2030,12 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    little metal nameplate rather than a flat panel: a dark gold-to-black
    gradient for the "brushed metal" base, a diagonal light streak (::before)
    for the glossy highlight, and inset+outer shadows for plate depth. */
-/* margin-left:0 lines the plate's left edge up with the hub links below
-   (.hub-link has no left inset either, both start flush at .about-body's
-   edge); margin-right alone pulls the right edge in enough to clear the
-   ✕ button's footprint (its right offset + icon size, see .about-close)
-   so the plate's own edge never sits underneath it. */
+/* Left edge in line with the hub links below; the right edge stops short of
+   the ✕, which sits beside it (.about-close reaches 4.8 units in from the
+   panel's edge, the panel's own padding covers 3.33 of them, and the rest is
+   the gap between the two). */
 .up-nameplate{display:flex;align-items:center;justify-content:left;gap:calc(var(--ui-vmin, 7.2px) * 1.389);
-  margin-left:0;margin-right:calc(var(--ui-vmin, 7.2px) * 1.2);
+  margin-left:0;margin-right:calc(var(--ui-vmin, 7.2px) * 2.5);
   position:relative;overflow:hidden;padding:calc(var(--ui-vmin, 7.2px) * 1.389) calc(var(--ui-vmin, 7.2px) * 2.222);border-radius:2px;
   transition:background .3s,border-color .3s;
   /* Bronze — the default tier (under 10 combined wins, see
@@ -2072,6 +2066,8 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .up-nameplate.tier-diamond::after{content:'';position:absolute;top:0;right:-25%;width:18%;height:100%;
   background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);
   transform:skewX(-25deg);}
+/* The in-game player popover's plate (renderPlayerPopover): no ✕ beside it. */
+.up-nameplate.player-card-nameplate{margin:0 calc(var(--ui-vmin, 7.2px) * 1.2) calc(var(--ui-vmin, 7.2px) * 1.111) 0;text-align:left;}
 .up-nameplate::before{content:'';position:absolute;top:0;left:-30%;width:35%;height:100%;
   background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);
   transform:skewX(-25deg);}
@@ -2241,7 +2237,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 /* The scroll bar sits in the window's own side padding, clear of the contents
    (phones draw it on top of whatever is there): the body reaches that much
    further right and keeps its contents where they were. */
-.about-modal>.about-body{--bar-gap:calc(var(--ui-vmin, 7.2px) * 2);margin-right:calc(var(--bar-gap) * -1);padding-right:var(--bar-gap);}
+.about-modal>.about-body,.advice-panel>.about-body{--bar-gap:calc(var(--ui-vmin, 7.2px) * 2);margin-right:calc(var(--bar-gap) * -1);padding-right:var(--bar-gap);}
 .about-body p{margin:0 0 calc(var(--ui-vmin, 7.2px) * 1.389);}
 .about-body p:last-child{margin-bottom:0;}
 /* Inline links inside modal body text (Legal section, sign-up's Terms/
@@ -2628,7 +2624,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 /* Phones on their side: tighter spacing, same text size. */
 @media (max-height:400px){
   #gift-modal{max-height:calc(100vh - 12px);padding-block:calc(var(--ui-vmin) * 1.6);}
-  #gift-modal .about-title{margin-bottom:calc(var(--ui-vmin) * .4);}
+  #gift-modal .about-title{margin-bottom:calc(var(--ui-vmin) * .8);}
   .gift-stage{margin:calc(var(--ui-vmin) * .7) 0;padding:calc(var(--ui-vmin) * .6) 0;}
   #gift-icon svg{width:calc(var(--ui-vmin) * 6.5);height:calc(var(--ui-vmin) * 6.5);}
   .gift-coins{font-size:calc(var(--ui-vmin) * 2.2);}
@@ -2787,14 +2783,15 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .advice-panel{--ui-vmin:clamp(6px,1vw,9px);
   display:none;position:fixed;left:20px;bottom:20px;
   width:calc(var(--ui-vmin) * 36);max-width:min(340px,calc(100vw - 24px));
-  max-height:min(70vh,480px);overflow-y:auto;
+  max-height:min(70vh,480px);overflow:hidden;
   background:linear-gradient(180deg,rgba(20,32,22,.72),rgba(10,22,12,.72));
   -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);
   border:1px solid rgba(201,168,76,.32);border-radius:8px;
   padding:calc(var(--ui-vmin) * 2.778);
   box-shadow:0 8px 28px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);
   z-index:301;}
-.advice-panel.visible{display:block;}
+/* Column: the ✕ and the title stay put while #advice-body scrolls. */
+.advice-panel.visible{display:flex;flex-direction:column;}
 /* Rows/cards inside #advice-body — same --ui-vmin scale as the rest of the
    .about-modal family (inherited from that ancestor), not raw px. */
 .advice-list{display:flex;flex-direction:column;gap:calc(var(--ui-vmin, 7.2px) * .556);}

@@ -3833,6 +3833,7 @@ function openPlayerCard(labelEl){
 function openPlayerCardByName(name){
   pendingPlayerCardName=name;
   pendingPlayerCardKind='modal';
+  $('player-card-head').innerHTML='';
   $('player-card-body').innerHTML=`<p class="player-card-loading">Loading…</p>`;
   $('player-card-modal').classList.add('visible');
   $('player-card-backdrop').classList.add('visible');
@@ -4047,14 +4048,15 @@ function renderPlayerCard(m){
   // see server/index.js's 'get_player_stats' handler for where m.wins
   // comes from.
   const tierCls=nameplateTierClass(m.wins||0);
-  $('player-card-body').innerHTML=`
-    <div class="about-title up-nameplate player-card-nameplate${tierCls?' '+tierCls:''}">
+  $('player-card-head').innerHTML=`
+    <div class="about-title up-nameplate${tierCls?' '+tierCls:''}">
       <span class="pnp-icon">${iconSvg(m.icon)}</span>
       <span class="pnp-info">
         <span class="pnp-name">${escHtml(m.name)}</span>
         <span class="pnp-title">${escHtml(m.title||'Beginner')}</span>
       </span>
-    </div>
+    </div>`;
+  $('player-card-body').innerHTML=`
     <div class="about-section-title">三人麻雀 SANMA</div>
     ${renderHeadlineSummary(m.sanmaHeadline)}
     ${renderRankSummary(m.sanma)}
@@ -8569,8 +8571,12 @@ function renderMagnifyHand(){
   // upward with a minimum broke that guarantee). A crowded narrow screen
   // just gets small tiles instead.
   // The rows also have to fit .magnify-hand's height (78vh, less its 16px
-  // top padding), or it scrolls and the scroll bar covers the last tile.
-  const availHeight=window.innerHeight*.78-16-(rows.length-1)*vGap;
+  // top padding), or it scrolls and the scroll bar covers the last tile. On a
+  // short screen they are held lower still, clear of the ✕ and 壱/弐 (which end
+  // 57px down) even when the selected tile lifts: the hand is centred, so each
+  // pixel of room at the top costs two.
+  const btnRoom=57+8+Math.min(window.innerWidth,window.innerHeight)*.01;
+  const availHeight=Math.min(window.innerHeight*.78,window.innerHeight-2*(btnRoom-16))-16-(rows.length-1)*vGap;
   tw=Math.max(1,Math.min(tw,190,Math.floor((availHeight/rows.length-1)/1.4)));
   const th=Math.round(tw*1.4);
 

@@ -24,6 +24,7 @@ const RELEASE_NOTES=[
       "The Lightning Strike call now fills the whole screen.",
       "Scroll bars no longer touch or cover what is in a window.",
       "The log in, lobby and menu windows are bigger on computer screens.",
+      "The ✕ button no longer overlaps anything, and it stays in view while you scroll Hand Advice.",
     ],
   },
   {
