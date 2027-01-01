@@ -121,12 +121,21 @@ function spend(id, amount) {
   return { ok: true, balance: rec.balance };
 }
 
+// Adds coins outside the daily game cap (see gifts.js). Returns the balance.
+function grant(id, amount) {
+  const db = getDb();
+  const rec = _get(db, id);
+  rec.balance += amount;
+  _put(db, id, rec);
+  return rec.balance;
+}
+
 // Profile deleted (see 'delete_profile' in index.js) — drop its wallet.
 function purge(id) {
   getDb().prepare('DELETE FROM coins WHERE profile_id = ?').run(id);
 }
 
 module.exports = {
-  getBalance, claimDailyBonus, awardGameCoins, spend, purge,
+  getBalance, claimDailyBonus, awardGameCoins, spend, grant, purge,
   DAILY_BONUS, DAILY_EARN_CAP,
 };

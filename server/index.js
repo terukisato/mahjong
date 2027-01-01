@@ -11,6 +11,7 @@ const {listProfiles,createProfile,verifyProfile,deleteProfile,getIcon,renameProf
 const friends=require('./friends');
 const coins=require('./economy');
 const cosmetics=require('./cosmetics');
+const gifts=require('./gifts');
 const feedback=require('./feedback');
 
 // Opens (creating if needed) the shared SQLite database every persistence
@@ -21,6 +22,17 @@ const feedback=require('./feedback');
 // is only about eager, visible-at-boot setup, not something those modules
 // depend on having already run.
 require('./db').getDb();
+
+// What a login pays out: the daily bonus, plus the New Year gift the first time
+// (see gifts.js). `gift` is sent at every login until the client answers
+// 'gift_seen', so the pop-up can't be missed. Spread into every 'profile_unlocked' message. A gift that
+// fails is rolled back and tried again next login; it must never stop a login.
+function loginRewards(id){
+  const daily=coins.claimDailyBonus(id);
+  let given=null, gift=null;
+  try{ given=gifts.claimNewYear(id); gift=gifts.unseenNewYear(id); }catch(e){ console.error('[new year gift]',e.message); }
+  return {coins:given?given.balance:daily.balance,dailyBonus:daily.granted?daily.amount:0,...(gift&&{gift:{coins:gift.coins}})};
+}
 
 const app=express();
 const server=http.createServer(app);
@@ -869,9 +881,8 @@ wss.on('connection',(ws,req)=>{
         const name=String(msg.name||'').trim().slice(0,20);
         unlockedName=name;
         unlockedId=getId(name);
-        const daily=coins.claimDailyBonus(unlockedId);
         ws.send(JSON.stringify({type:'profile_unlocked',ok:true,name,icon:'default',title:'Beginner',voiceTheme:'Default',nameplateSkin:'default',callStyle:'default',
-          id:unlockedId,unread:0,coins:daily.balance,dailyBonus:daily.granted?daily.amount:0}));
+          id:unlockedId,unread:0,...loginRewards(unlockedId)}));
         goOnline();
         syncSeatedIdentity();
       }
@@ -895,10 +906,8 @@ wss.on('connection',(ws,req)=>{
         // 'unlock_profile_token' on future visits instead of asking for
         // the password again.
         const token=msg.remember?createRememberToken(name):undefined;
-        // Daily login bonus — once per UTC day, on either unlock path.
-        const daily=coins.claimDailyBonus(unlockedId);
         ws.send(JSON.stringify({type:'profile_unlocked',ok:true,name,icon:getIcon(name),title:getTitle(name),voiceTheme:getVoiceTheme(name),nameplateSkin:getNameplateSkin(name),callStyle:getCallStyle(name),token,
-          id:unlockedId,unread:friends.unreadCount(unlockedId),coins:daily.balance,dailyBonus:daily.granted?daily.amount:0}));
+          id:unlockedId,unread:friends.unreadCount(unlockedId),...loginRewards(unlockedId)}));
         goOnline();
         syncSeatedIdentity();
       }
@@ -913,14 +922,16 @@ wss.on('connection',(ws,req)=>{
       if(verifyRememberToken(name,msg.token)){
         unlockedName=name;
         unlockedId=getId(name);
-        const daily=coins.claimDailyBonus(unlockedId);
-        ws.send(JSON.stringify({type:'profile_unlocked',ok:true,name,icon:getIcon(name),title:getTitle(name),voiceTheme:getVoiceTheme(name),nameplateSkin:getNameplateSkin(name),callStyle:getCallStyle(name),silent:true,id:unlockedId,unread:friends.unreadCount(unlockedId),coins:daily.balance,dailyBonus:daily.granted?daily.amount:0}));
+        ws.send(JSON.stringify({type:'profile_unlocked',ok:true,name,icon:getIcon(name),title:getTitle(name),voiceTheme:getVoiceTheme(name),nameplateSkin:getNameplateSkin(name),callStyle:getCallStyle(name),silent:true,id:unlockedId,unread:friends.unreadCount(unlockedId),...loginRewards(unlockedId)}));
         goOnline();
         syncSeatedIdentity();
       } else {
         ws.send(JSON.stringify({type:'profile_unlocked',ok:false,silent:true}));
       }
     }
+
+    // The New Year gift pop-up was shown (see loginRewards).
+    if(msg.type==='gift_seen'&&unlockedId) gifts.markNewYearSeen(unlockedId);
 
     // Explicit "play as Guest" pick from the profile picker — no code
     // needed, just clears any profile this connection had unlocked (if
@@ -1002,7 +1013,7 @@ wss.on('connection',(ws,req)=>{
     // recognized titles (TITLES), not who's actually earned which one. A
     // client could otherwise claim any recognized title without earning it.
     if(msg.type==='set_profile_title'&&unlockedId){
-      if(getStats(unlockedId).unlockedTitles.includes(msg.title)){
+      if(getStats(unlockedId).unlockedTitles.includes(msg.title)||cosmetics.getOwned(unlockedId).titles.includes(msg.title)){
         setTitle(unlockedName,msg.title);
       }
     }

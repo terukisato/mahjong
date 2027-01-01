@@ -64,6 +64,8 @@ const TITLES = [
   'Iron Wall', "Needle's Eye", 'Dragon Lord', 'Wind Whisperer', 'Wind Sovereign',
   'Honor Bound', 'Terminal Master', 'Emerald Hand', 'Nine Gates', 'True Nine Gates',
   'Kan Emperor', 'Counted Divinity',
+  // Given, not earned (see server/gifts.js)
+  'First Sunrise',
 ];
 
 // scrypt with a random per-profile salt — Node's built-in crypto, no extra

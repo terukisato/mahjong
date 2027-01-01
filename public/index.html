@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>雀心 - Janshin</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Cinzel+Decorative:wght@400;700&family=Noto+Sans+JP:wght@300;400;700&family=Yuji+Syuku&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=0.19.0">
+<link rel="stylesheet" href="/style.css?v=0.19.1">
 <!-- three.js, hosted here, for the 3D table (loadTable3d in script.js). -->
 <script type="importmap">{"imports":{"three":"/vendor/three-0.169.0/three.module.min.js"}}</script>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -873,6 +873,28 @@
      (#shop-preview-price) already states the cost — via the same
      _shopPriceLabel used in the Store grid — so the action area itself
      never needs to repeat the number. -->
+<!-- New Year 2027 gift — shown once, in the lobby, after the login that gave it
+     (see showPendingGift in script.js and server/gifts.js). -->
+<div id="gift-backdrop" class="about-backdrop" onclick="closeGift()"></div>
+<div id="gift-modal" class="about-modal">
+  <button class="about-close" onclick="closeGift()">✕</button>
+  <div class="about-title">Happy New Year!</div>
+  <div class="about-body">
+    <div class="gift-jp">明けましておめでとうございます</div>
+    <div class="gift-stage">
+      <span id="gift-icon"></span>
+      <span class="np-preview np-skin-hatsuhi"><span class="npv-wind">東</span><span class="npv-text"><span class="npv-name" id="gift-plate-name"></span><span class="npv-title">First Sunrise</span></span></span>
+    </div>
+    <div class="gift-what">First Sunrise icon, nameplate and title</div>
+    <div class="gift-coins" id="gift-coins"></div>
+    <div class="gift-daily" id="gift-daily"></div>
+    <div class="gift-actions">
+      <button class="bp" data-kj="装" onclick="wearGift()">Wear It Now</button>
+      <button class="bp bp-glass" data-kj="後" onclick="closeGift()">Later</button>
+    </div>
+  </div>
+</div>
+
 <div id="shop-preview-backdrop" class="about-backdrop" onclick="closeShopPreview()"></div>
 <div id="shop-preview-modal" class="about-modal">
   <button class="about-close" onclick="closeShopPreview()">✕</button>
@@ -1266,6 +1288,7 @@
     </div>
 
     <div id="lobby-login-fields">
+      <div class="gift-note" id="gift-note" hidden>New Year gift for everyone who logs in by 3 January</div>
       <!-- .ig-float — floating label: "Username"/"Password" live INSIDE
            the box (like a placeholder) until the field is focused or
            filled, then shrink and move to the box's own top edge (see
@@ -1675,6 +1698,12 @@
     </div>
     <div id="play-again-status" class="ready-status"></div>
   </div>
+  <!-- Exhaustive draw: the tenpai hands show on their own first, and this
+       moves on to the standings (see showTenpaiHands in script.js). -->
+  <div class="re-next" id="re-hands-next" hidden>
+    <button class="re-next-btn" id="bhands-next" type="button">Tap to continue</button>
+    <i class="re-next-bar"></i>
+  </div>
   <!-- Between rounds: Ready sits in the bottom-right corner like the win
        cutscene's "Tap to continue", with a bar that drains over
        ROUND_READY_MS — when it runs out the player is marked ready
@@ -1725,9 +1754,9 @@
   </div>
 </div>
 
-<script src="/release-notes.js?v=0.19.0"></script>
-<script src="/tiles.js?v=0.19.0"></script>
-<script src="/handfx.js?v=0.19.0"></script>
-<script src="/script.js?v=0.19.0"></script>
+<script src="/release-notes.js?v=0.19.1"></script>
+<script src="/tiles.js?v=0.19.1"></script>
+<script src="/handfx.js?v=0.19.1"></script>
+<script src="/script.js?v=0.19.1"></script>
 </body>
 </html>

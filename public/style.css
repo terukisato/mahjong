@@ -1091,7 +1091,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .chat-close{background:none;border:none;color:rgba(245,237,216,.45);
   font-size:calc(var(--ui-vmin) * 2.083);cursor:pointer;line-height:1;padding:0;}
 .chat-close:hover{color:var(--cream);}
-.chat-history{flex:1;overflow-y:auto;padding:calc(var(--ui-vmin) * 1.111);display:flex;flex-direction:column;gap:5px;}
+.chat-history{flex:1;overflow-y:auto;padding:calc(var(--ui-vmin) * 1.111) calc(var(--ui-vmin) * 2) calc(var(--ui-vmin) * 1.111) calc(var(--ui-vmin) * 1.111);display:flex;flex-direction:column;gap:5px;}
 .chat-history::-webkit-scrollbar{width:4px;}
 .chat-history::-webkit-scrollbar-thumb{background:rgba(201,168,76,.3);border-radius:2px;}
 .chat-entry{display:flex;flex-direction:column;gap:1px;}
@@ -1614,6 +1614,18 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .re-strips .re-tenpai-name{display:flex;align-items:baseline;gap:calc(var(--ui-vmin, 7.2px) * 1);
   font-family:'Cinzel Decorative',serif;font-weight:700;font-size:calc(var(--ui-vmin, 7.2px) * 1.7);letter-spacing:.08em;color:var(--cream);}
 .re-strips .re-tenpai-name b{font-family:'Noto Serif JP',serif;font-weight:700;font-size:1.4em;letter-spacing:.02em;color:var(--gl);}
+/* An exhaustive draw's tenpai hands, on their own before the standings (see
+   showTenpaiHands): as wide as the screen gives, room kept for the button. */
+.rec.re-standings.re-strips.re-hands{display:flex;flex-direction:column;align-items:stretch;justify-content:center;width:96vw;max-width:none;padding-bottom:calc(var(--ui-vmin, 7.2px) * 1);}
+.re-hands>:is(.st,.re-carryover,.coin-reward,.reb,.ready-status){display:none;}
+.rec.re-standings.re-strips.re-hands .re-tenpai{margin:0;align-items:center;}
+.re-strips.re-hands .re-tenpai-row{min-width:min(calc(var(--ui-vmin, 7.2px) * 78),100%);}
+/* Narrow screens: the button gets a column of its own beside the hands. */
+@media (max-aspect-ratio:3/2),(max-width:700px){
+  .rec.re-standings.re-strips.re-hands{padding-right:calc(var(--ui-vmin, 7.2px) * 21);}
+  .re-strips.re-hands .re-tenpai-row{padding-inline:calc(var(--ui-vmin, 7.2px) * 1);}
+}
+@media (max-width:700px){.rec.re-standings.re-strips.re-hands{padding-right:calc(var(--ui-vmin, 7.2px) * 31);}}
 .re-strip-note{font-size:calc(var(--ui-vmin, 7.2px) * 1.35);letter-spacing:.08em;color:rgba(245,237,216,.62);text-align:center;}
 /* Chonbo: the offender's strip is ruled and labelled in vermilion. */
 .re-strips .re-strip-bad b{color:#f08a80;}
@@ -2226,6 +2238,10 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    short confirm dialogs, which are height:auto, still size to their text. */
 .about-body{font-size:calc(var(--ui-vmin, 7.2px) * 1.667);line-height:1.6;color:rgba(245,237,216,.75);
   flex:1 1 auto;min-height:0;overflow-y:auto;}
+/* The scroll bar sits in the window's own side padding, clear of the contents
+   (phones draw it on top of whatever is there): the body reaches that much
+   further right and keeps its contents where they were. */
+.about-modal>.about-body{--bar-gap:calc(var(--ui-vmin, 7.2px) * 2);margin-right:calc(var(--bar-gap) * -1);padding-right:var(--bar-gap);}
 .about-body p{margin:0 0 calc(var(--ui-vmin, 7.2px) * 1.389);}
 .about-body p:last-child{margin-bottom:0;}
 /* Inline links inside modal body text (Legal section, sign-up's Terms/
@@ -2574,6 +2590,14 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .np-skin-hyosatsu .wb,.np-skin-hyosatsu .npv-wind{background:rgba(201,168,76,.2);color:var(--gl);border-color:var(--gold);}
 .np.np-skin-hyosatsu.active{background:linear-gradient(170deg,#5a1414,#2c0a0a);}
 
+/* New Year 2027 gift. The sky stays dark behind the name and title; only the
+   bottom edge is bright. */
+.np-skin-hatsuhi{background:linear-gradient(180deg,#2b1b46,#6d2748 45%,#b4452f 82%,#ffc565);box-shadow:0 0 0 1px #f0d080;}
+.np-skin-hatsuhi .pname,.np-skin-hatsuhi .npv-name{color:#fff6e0;text-shadow:0 0 .25em rgba(30,8,20,.9);}
+.np-skin-hatsuhi .ptitle,.np-skin-hatsuhi .npv-title{color:#ffe9c0;opacity:1;text-shadow:0 0 .25em rgba(30,8,20,.9);}
+.np-skin-hatsuhi .wb,.np-skin-hatsuhi .npv-wind{background:rgba(20,8,30,.45);color:#ffe3a0;border-color:rgba(255,227,160,.7);}
+.np.np-skin-hatsuhi.active{background:linear-gradient(180deg,#2b1b46,#6d2748 45%,#b4452f 82%,#ffc565);}
+
 .np-skin-tatamiberi{background:linear-gradient(170deg,#d4c896,#b8a870);box-shadow:0 0 0 1px #6b5220,0 0 0 3px #2a6b45;}
 .np-skin-tatamiberi .pname,.np-skin-tatamiberi .npv-name{color:#2a2408;}
 .np-skin-tatamiberi .ptitle,.np-skin-tatamiberi .npv-title{color:#4a4020;}
@@ -2587,6 +2611,33 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    class elsewhere in this file), a nameplate-skin preview reuses
    .np-preview/.np-skin-* (scaled up here) with no icon. See
    renderShopPreview's own comment for why the two differ. */
+/* New Year gift pop-up (#gift-modal) and the note on the log in card. */
+#gift-modal{height:auto;}
+#gift-modal .about-body{text-align:center;}
+.gift-jp{font-family:'Noto Serif JP',serif;font-weight:700;font-size:calc(var(--ui-vmin, 7.2px) * 2);color:var(--gl);letter-spacing:.06em;}
+.gift-stage{display:flex;align-items:center;justify-content:center;gap:calc(var(--ui-vmin, 7.2px) * 2.5);
+  margin:calc(var(--ui-vmin, 7.2px) * 1.4) 0;padding:calc(var(--ui-vmin, 7.2px) * 1.6) 0;
+  background:radial-gradient(ellipse 65% 100% at 50% 100%,rgba(232,80,50,.38),transparent),rgba(0,0,0,.25);}
+#gift-icon svg{display:block;width:calc(var(--ui-vmin, 7.2px) * 9);height:calc(var(--ui-vmin, 7.2px) * 9);}
+.gift-stage .np-preview{zoom:1.35;}
+.gift-what{font-size:calc(var(--ui-vmin, 7.2px) * 1.9);color:var(--cream);}
+.gift-coins{display:flex;align-items:center;justify-content:center;gap:.3em;font-size:calc(var(--ui-vmin, 7.2px) * 2.6);font-weight:700;color:var(--gl);}
+.gift-daily{font-size:calc(var(--ui-vmin, 7.2px) * 1.7);color:rgba(245,237,216,.7);}
+.gift-actions{display:flex;gap:calc(var(--ui-vmin, 7.2px) * 1.2);margin-top:calc(var(--ui-vmin, 7.2px) * 1.4);}
+.gift-actions .bp{flex:1;margin:0;}
+/* Phones on their side: tighter spacing, same text size. */
+@media (max-height:400px){
+  #gift-modal{max-height:calc(100vh - 12px);padding-block:calc(var(--ui-vmin) * 1.6);}
+  #gift-modal .about-title{margin-bottom:calc(var(--ui-vmin) * .4);}
+  .gift-stage{margin:calc(var(--ui-vmin) * .7) 0;padding:calc(var(--ui-vmin) * .6) 0;}
+  #gift-icon svg{width:calc(var(--ui-vmin) * 6.5);height:calc(var(--ui-vmin) * 6.5);}
+  .gift-coins{font-size:calc(var(--ui-vmin) * 2.2);}
+  .gift-actions{margin-top:calc(var(--ui-vmin) * .7);}
+  .gift-actions .bp{padding-block:calc(var(--ui-vmin) * 1.5);}
+  #s-lobby .gift-note:has(~ .profile-error:not(:empty)){display:none;} /* room for the message */
+}
+#s-lobby .gift-note{text-align:center;color:var(--gl);font-size:calc(var(--ui-vmin) * 1.85);margin-bottom:calc(var(--ui-vmin) * 1.2);}
+
 .shop-preview-stage{display:flex;justify-content:center;padding:calc(var(--ui-vmin, 7.2px) * 3.5) 0 calc(var(--ui-vmin, 7.2px) * 2);}
 .shop-preview-stage .np-preview{transform:scale(1.6);}
 .shop-preview-meta{text-align:center;margin-bottom:calc(var(--ui-vmin, 7.2px) * 1.5);}
@@ -3658,10 +3709,12 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 @keyframes csx-petal{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(var(--dx),80cqw) rotate(var(--rot))}}
 @keyframes csx-bloom{from{opacity:0;transform:scale(.85);filter:blur(1cqw)}to{opacity:1;transform:none;filter:none}}
 
-/* Lightning strike (kaminari) */
-.cs-st-kaminari .flash{position:absolute;inset:0;background:#fffbe6;opacity:0;animation:csx-flash .55s ease-out .18s both;}
-.cs-st-kaminari .bolt{position:absolute;left:50%;top:-2cqw;width:26cqw;transform:translateX(-50%);overflow:visible;}
-.cs-st-kaminari .bolt-path{fill:none;stroke:#fffbe6;stroke-width:3;stroke-linejoin:miter;stroke-dasharray:420;
+/* Lightning strike (kaminari): the flash and the bolt fill the whole screen,
+   not just the 16:10 stage (a little over, so the shake shows no edge). */
+.cs-stage.cs-st-kaminari{overflow:visible;}
+.cs-st-kaminari .flash{position:absolute;left:50%;top:50%;width:110vw;height:110vh;transform:translate(-50%,-50%);background:#fffbe6;opacity:0;animation:csx-flash .55s ease-out .18s both;}
+.cs-st-kaminari .bolt{position:absolute;left:50%;top:50%;height:116vh;transform:translate(-50%,-50%);overflow:visible;}
+.cs-st-kaminari .bolt-path{fill:none;stroke:#fffbe6;stroke-width:2;stroke-linejoin:miter;stroke-dasharray:420;
   filter:drop-shadow(0 0 4px #9fdcff) drop-shadow(0 0 10px #f0d080);
   animation:csx-strike .22s linear both,csx-boltfade .5s ease .45s forwards;}
 .cs-st-kaminari .stack{padding-top:12cqw;}
@@ -3727,13 +3780,16 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
     linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0) 45%),#161e19;
   -webkit-backdrop-filter:none;backdrop-filter:none;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),0 0 0 1px rgba(0,0,0,.6),0 24px 70px rgba(0,0,0,.8);}
-/* Every popup is the lobby card's size: same scale unit (#s-lobby's
-   clamp), same width formula (.card), so the popup and everything in it
+/* The scale unit of the lobby card and the popups. Larger than the rest of the
+   lobby's, so they aren't lost on a computer screen; width-bound on squarer
+   screens, where the logo needs its room. Phones stay at the 6px floor. */
+:root{--card-u:clamp(6px,min(1.5vmin,.8vw),12px);}
+/* Every popup is the lobby card's size: same scale unit (--card-u), same width formula (.card), so the popup and everything in it
    render at the card's scale. Height fits the content like the card does,
    capped to the screen; long content scrolls in .about-body. Overrides the
    fixed 48-unit height, the portrait-phone height and Play History's
    wider box. */
-.about-modal{--ui-vmin:clamp(6px,1vmin,10px);width:min(calc(var(--ui-vmin) * 61.11),96vw);height:auto;
+.about-modal{--ui-vmin:var(--card-u);width:min(calc(var(--ui-vmin) * 61.11),96vw);height:auto;
   max-width:96vw;max-height:calc(100vh - 48px);}
 #playhistory-modal{width:min(calc(var(--ui-vmin) * 61.11),96vw);}
 /* A least height, so small popups don't look squashed. The short
@@ -3814,7 +3870,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
    which it overrides. Nearly solid instead of blurred: the art behind it
    moves, and re-blurring that costs phones a lot. Text is never under 1.75
    units (10-12px at the smallest). */
-#s-lobby .card{padding:calc(var(--ui-vmin) * 3.4) calc(var(--ui-vmin) * 5);-webkit-backdrop-filter:none;backdrop-filter:none;
+#s-lobby .card{--ui-vmin:var(--card-u);padding:calc(var(--ui-vmin) * 3.4) calc(var(--ui-vmin) * 5);-webkit-backdrop-filter:none;backdrop-filter:none;
   background:linear-gradient(115deg,#b5903f 0%,#ffe9b0 48%,#cfa74d 100%) top/100% 2px no-repeat,rgba(9,20,14,.93);}
 #s-lobby .card-header-row{margin:0 calc(var(--ui-vmin) * -2.2) calc(var(--ui-vmin) * 2);padding:0;gap:calc(var(--ui-vmin) * 1);}
 /* Heading centred on the card, whatever is on either side of it. */
@@ -3898,7 +3954,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .rp-title-wrap{min-width:0;}
 .rp-title{font-family:'Noto Serif JP',serif;font-weight:700;font-size:calc(var(--u) * 2.1);color:var(--gl);letter-spacing:.04em;white-space:nowrap;}
 .rp-sub{font-size:calc(var(--u) * 1.2);color:rgba(245,237,216,.5);white-space:nowrap;}
-.rp-rounds{margin-left:auto;display:flex;gap:calc(var(--u) * .5);overflow-x:auto;max-width:62%;padding-bottom:2px;scrollbar-width:thin;}
+.rp-rounds{margin-left:auto;display:flex;gap:calc(var(--u) * .5);overflow-x:auto;max-width:62%;padding-bottom:calc(var(--u) * .6);scrollbar-width:thin;}
 .rp-round-chip{position:relative;flex:0 0 auto;border:0;cursor:pointer;padding:calc(var(--u) * .6) calc(var(--u) * 1.1);
   border-radius:calc(var(--u) * .4);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);
   color:rgba(245,237,216,.7);font-family:'Noto Serif JP',serif;font-weight:700;font-size:calc(var(--u) * 1.3);}
@@ -3910,7 +3966,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
 .rp-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(calc(var(--u) * 34),calc(var(--u) * 46));
   gap:calc(var(--u) * 1.4);padding:calc(var(--u) * 1.4) calc(var(--u) * 1.6);}
 .rp-table-wrap{display:flex;flex-direction:column;gap:calc(var(--u) * .9);min-width:0;min-height:0;}
-.rp-table{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:calc(var(--u) * .8);padding-right:2px;}
+.rp-table{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:calc(var(--u) * .8);margin-right:calc(var(--u) * -1);padding-right:calc(var(--u) * 1);}
 .rp-empty{color:rgba(245,237,216,.6);padding:calc(var(--u) * 3);text-align:center;}
 
 .rp-delta{font-weight:700;font-variant-numeric:tabular-nums;}
@@ -3939,7 +3995,7 @@ body{background:#060c07;color:var(--cream);font-family:'Noto Sans JP',sans-serif
   box-shadow:inset 0 -2px 0 transparent;}
 .rp-tab:hover{color:var(--cream);}
 .rp-tab.active{color:var(--gl);box-shadow:inset 0 -2px 0 var(--gl);}
-.rp-panel{flex:1;min-height:0;overflow-y:auto;padding:calc(var(--u) * 1.4);display:flex;flex-direction:column;gap:calc(var(--u) * 1.2);}
+.rp-panel{flex:1;min-height:0;overflow-y:auto;padding:calc(var(--u) * 1.4) calc(var(--u) * 2) calc(var(--u) * 1.4) calc(var(--u) * 1.4);display:flex;flex-direction:column;gap:calc(var(--u) * 1.2);}
 .rp-panel[hidden]{display:none;}
 .rp-event{font-size:calc(var(--u) * 1.45);line-height:1.6;color:rgba(245,237,216,.85);}
 .rp-t-inline{vertical-align:middle;margin:0 1px;translate:0 -1px;}
@@ -4249,8 +4305,8 @@ body:not(.rp-live):has(#s-game:not(.hidden)) .turn .turn-live{display:block;}
 @media (max-height:480px) and (max-width:700px) and (orientation:landscape){
   #s-lobby{padding:calc(var(--ui-vmin) * 7.5) calc(var(--ui-vmin) * 2) calc(var(--ui-vmin) * 1) calc(var(--ui-vmin) * 3);}
 }
-/* A drawn round lists up to four hands above the standings: side by side here,
-   so the scores show without scrolling. */
+/* The strip (chonbo, nagashi, nobody tenpai) and the standings: side by side
+   here, so the scores show without scrolling. */
 @media (max-height:480px) and (orientation:landscape){
   .rec.re-standings.re-strips{width:min(94vw,calc(var(--ui-vmin) * 132));max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
     column-gap:calc(var(--ui-vmin) * 2);align-items:center;align-content:center;}

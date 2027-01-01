@@ -14,6 +14,19 @@
 // no comments inside the list).
 const RELEASE_NOTES=[
   {
+    version:"0.19.1",
+    date:"2027-01-01",
+    new:[
+      "Happy New Year! Log in by the end of 3 January to get the First Sunrise icon, nameplate and title, plus 2,027 coins. Yours to keep.",
+    ],
+    improved:[
+      "When a round ends in a draw, you now see the tenpai hands first, in bigger tiles, and then the placements.",
+      "The Lightning Strike call now fills the whole screen.",
+      "Scroll bars no longer touch or cover what is in a window.",
+      "The log in, lobby and menu windows are bigger on computer screens.",
+    ],
+  },
+  {
     version:"0.19.0",
     date:"2026-12-31",
     new:[

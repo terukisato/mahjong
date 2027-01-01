@@ -36,6 +36,15 @@ const CATALOG = {
   },
 };
 
+// Given away, never sold (see gifts.js) — kept out of CATALOG so purchase()
+// can't ever charge for one. Owned through a cosmetic_purchases row like
+// anything else. Titles are listed as row id -> the title itself.
+const GIFTS = {
+  icon: ['hinode'],
+  nameplate: ['hatsuhi'],
+  title: { 'title:first-sunrise': 'First Sunrise' },
+};
+
 // Catalog section an item id belongs to, or null if it isn't for sale.
 function _typeOf(itemId) {
   for (const type of Object.keys(CATALOG)) if (CATALOG[type][itemId]) return type;
@@ -55,20 +64,23 @@ function _ownedRows(profileId) {
     .all(profileId).map(r => r.item_id);
 }
 
-// {icons:[...], nameplates:[...], callStyles:[...]} — always includes the
-// free defaults, plus whatever's actually been bought. Drives both the
+// {icons:[...], nameplates:[...], callStyles:[...], titles:[...]} — always
+// includes the free defaults, plus whatever's been bought or given. `titles`
+// holds only gift titles; earned ones live in stats.js. Drives both the
 // Shop's owned/locked state and the equip gate below.
 function getOwned(profileId) {
   const icons = [...FREE_ICONS];
   const nameplates = [FREE_NAMEPLATE];
   const callStyles = [FREE_CALLSTYLE];
-  if (!profileId) return { icons, nameplates, callStyles };
+  const titles = [];
+  if (!profileId) return { icons, nameplates, callStyles, titles };
   for (const id of _ownedRows(profileId)) {
-    if (CATALOG.icon[id]) icons.push(id);
-    else if (CATALOG.nameplate[id]) nameplates.push(id);
+    if (CATALOG.icon[id] || GIFTS.icon.includes(id)) icons.push(id);
+    else if (CATALOG.nameplate[id] || GIFTS.nameplate.includes(id)) nameplates.push(id);
     else if (CATALOG.callstyle[id]) callStyles.push(id);
+    else if (GIFTS.title[id]) titles.push(GIFTS.title[id]);
   }
-  return { icons, nameplates, callStyles };
+  return { icons, nameplates, callStyles, titles };
 }
 
 function _isOwned(profileId, type, itemId) {
@@ -126,4 +138,4 @@ function purge(profileId) {
   getDb().prepare('DELETE FROM cosmetic_purchases WHERE profile_id = ?').run(profileId);
 }
 
-module.exports = { CATALOG, getOwned, purchase, setEquippedIcon, setEquippedNameplate, setEquippedCallStyle, purge };
+module.exports = { CATALOG, GIFTS, getOwned, purchase, setEquippedIcon, setEquippedNameplate, setEquippedCallStyle, purge };

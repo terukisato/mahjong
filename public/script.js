@@ -833,7 +833,7 @@ function onMsg(m){
     // keeps unlockedThemes/unlockedTitles current.
     unlockedThemes=m.stats?.unlockedThemes||['Default'];
     renderVoiceThemes();
-    unlockedTitles=m.stats?.unlockedTitles||['Beginner'];
+    unlockedTitles=(m.stats?.unlockedTitles||['Beginner']).concat(m.ownedCosmetics?.titles||[]);
     renderTitles();
     unlockedTracks=m.stats?.unlockedTracks||['tea'];
     renderGameMusicList();
@@ -1179,6 +1179,7 @@ let pendingCoinReward=null;
 // Start (enterLobby) instead of popping up over the start screen the instant
 // the app loads/reconnects — see onProfileUnlocked and enterLobby.
 let pendingDailyBonus=null;
+let pendingGift=null;
 
 // A short leaning stack of matte-gold cash coins, drawn in 3/4 view — two
 // coin edges plus a foreshortened top face with a small square hole (sized
@@ -2782,6 +2783,32 @@ function showCoinBonus(amount){
   coinToastTimer=setTimeout(closeCoinBonus,8000);
 }
 
+// New Year 2027 gift (see server/gifts.js) — the server gives it at login and
+// mentions it at every login until 'gift_seen'; this only shows it. The date is a copy of the server's, for the
+// note on the log in card.
+const NEW_YEAR_GIFT_UNTIL=Date.parse('2027-01-04T12:00:00Z');
+function showPendingGift(){
+  if(!pendingGift||$('s-lobby').classList.contains('hidden')) return;
+  const {coins,daily}=pendingGift; pendingGift=null;
+  wss({type:'gift_seen'});
+  $('gift-icon').innerHTML=iconSvg('hinode');
+  $('gift-plate-name').textContent=$('iname').value||'Player';
+  $('gift-coins').innerHTML='+'+coins.toLocaleString()+' '+coinIconSvg;
+  $('gift-daily').textContent=daily?'Plus your daily login bonus: '+daily+' coins':'';
+  $('gift-modal').classList.add('visible');
+  $('gift-backdrop').classList.add('visible');
+}
+function closeGift(){
+  $('gift-modal').classList.remove('visible');
+  $('gift-backdrop').classList.remove('visible');
+}
+function wearGift(){
+  applyPlayerIcon('hinode');
+  applyNameplateSkin('hatsuhi');
+  applyPlayerTitle('First Sunrise');
+  closeGift();
+}
+
 function closeCoinBonus(){
   $('coin-toast').classList.remove('show');
   if(coinToastTimer){ clearTimeout(coinToastTimer); coinToastTimer=null; }
@@ -4281,7 +4308,14 @@ function onProfileUnlocked(m){
     // achievement-unlock notification. Held until Start is pressed if we're
     // still on the start screen (silent token unlock fires on page load,
     // before the player has done anything) — see enterLobby.
-    if(m.dailyBonus){
+    if(m.gift){
+      // Shown once the lobby is up, never over a game (a reconnect mid-game
+      // logs in again). The gift pop-up mentions the daily bonus itself.
+      pendingGift={coins:m.gift.coins,daily:m.dailyBonus||pendingGift?.daily||0};
+      pendingDailyBonus=null;
+      for(const [k,id] of [['icons','hinode'],['nameplates','hatsuhi']]) if(!ownedCosmetics[k].includes(id)) ownedCosmetics[k].push(id);
+      if(!unlockedTitles.includes('First Sunrise')) unlockedTitles.push('First Sunrise');
+    } else if(m.dailyBonus){
       if($('s-start').classList.contains('hidden')) showCoinBonus(m.dailyBonus);
       else pendingDailyBonus=m.dailyBonus;
     }
@@ -4323,6 +4357,7 @@ function onProfileUnlocked(m){
       forgetRememberedProfile();
     }
     showLobbyGameCard();
+    showPendingGift();
     // Refresh stats/theme-lock state for the now-confirmed profile.
     wss({type:'get_stats'});
   } else if(m.silent){
@@ -4984,6 +5019,7 @@ const titles=[
   {id:'True Nine Gates', label:'True Nine Gates', hint:'Achieve Junsei Chuuren to unlock'},
   {id:'Kan Emperor', label:'Kan Emperor', hint:'Achieve Suu Kantsu to unlock'},
   {id:'Counted Divinity', label:'Counted Divinity', hint:'Achieve Kazoe Yakuman to unlock'},
+  {id:'First Sunrise', label:'First Sunrise', hint:'New Year 2027 gift'},
 ];
 let currentPlayerTitle='Beginner';
 let unlockedTitles=['Beginner'];
@@ -5052,6 +5088,9 @@ const ICON_CATALOG=[
   {id:'koi', label:'Koi Fish', tier:'uncommon', price:1100, svg:'<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="36" height="36" rx="2" fill="#0a160c" stroke="var(--gold)" stroke-width="0.5"/><path d="M9,21 Q20,9 31,17 Q23,21 31,25 Q20,33 9,21 Z" fill="#e08030"/><circle cx="14" cy="19" r="1.3" fill="#0a160c"/></svg>'},
   {id:'kitsune', label:'Fox Mask', tier:'rare', price:1800, svg:'<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="36" height="36" rx="2" fill="#0a160c" stroke="var(--gold)" stroke-width="0.5"/><path d="M20,9 L30,15 L26,30 L20,26 L14,30 L10,15 Z" fill="#f5edd8"/><circle cx="16.5" cy="18" r="1.2" fill="#2a1c08"/><circle cx="23.5" cy="18" r="1.2" fill="#2a1c08"/><path d="M20,21 L17.5,23.5 L22.5,23.5 Z" fill="#e08030"/></svg>'},
   {id:'daruma', label:'Wish Doll', tier:'legendary', price:6000, svg:'<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="36" height="36" rx="2" fill="#0a160c" stroke="var(--gold)" stroke-width="0.5"/><ellipse cx="20" cy="23" rx="11" ry="13" fill="#c62828"/><ellipse cx="20" cy="16" rx="7" ry="6" fill="#f5edd8"/><circle cx="17" cy="16" r="1.3" fill="#1a1a1a"/><circle cx="23" cy="16" r="1.3" fill="#1a1a1a"/><path d="M16,20 Q20,22 24,20" stroke="#1a1a1a" stroke-width="1" fill="none"/></svg>'},
+  // Gifts (gift:true) — never in the Store, only in the picker once given. Mirrors
+  // GIFTS in server/cosmetics.js.
+  {id:'hinode', label:'First Sunrise', gift:true, svg:'<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" style="background:linear-gradient(#3a1f4a,#c8553a 46%,#ffd98a 85%) center/88% 88% no-repeat"><circle cx="20" cy="17" r="8" fill="#e8402c"/><path d="M2.3,32.7 L15,18.2 Q17,16.6 18,17.6 L20,16.9 L22,17.7 Q23.4,16.7 25,18.2 L37.7,32.7Z" fill="#22385e"/><path d="M15,18.2 Q17,16.6 18,17.6 L20,16.9 L22,17.7 Q23.4,16.7 25,18.2 L28,21.6 L25.4,20.9 L23.4,23.6 L20.6,21.2 L18,23.9 L15.6,21 L12.2,21.4Z" fill="#f5edd8"/><path d="M2.3,31.3 Q8,29.4 14,31.4 T26,31.4 T37.7,31.4 V36 H2.3Z" fill="#f0d080"/><path d="M2.3,34.3 Q8,32.4 14,34.4 T26,34.4 T37.7,34.4 V36 Q37.7,37.7 36,37.7 H4 Q2.3,37.7 2.3,36Z" fill="#c9a84c"/><rect x="2" y="2" width="36" height="36" rx="2" fill="none" stroke="var(--gold)" stroke-width="0.5"/></svg>'},
 ];
 
 // Purchasable nameplate skins for the in-game seat plate (.np) — cls is the
@@ -5066,6 +5105,7 @@ const NAMEPLATE_CATALOG=[
   {id:'andon', label:'Lantern Glow', tier:'rare', price:2200, cls:'np-skin-andon'},
   {id:'hyosatsu', label:'Lacquer Slab', tier:'rare', price:2600, cls:'np-skin-hyosatsu'},
   {id:'kinpaku', label:'Gold Leaf', tier:'legendary', price:8000, cls:'np-skin-kinpaku'},
+  {id:'hatsuhi', label:'First Sunrise', gift:true, cls:'np-skin-hatsuhi'}, // New Year 2027 gift, see ICON_CATALOG
 ];
 // Win/riichi call styles — how this player's ツモ/ロン/リーチ is staged in
 // the cutscene, seen by everyone at the table (see CS_STYLES). id/price/tier
@@ -5346,7 +5386,7 @@ function _shopCard(type,item,state,art,priceLabel){
 }
 function renderShopIcons(){
   const list=$('shop-icon-list'); if(!list) return;
-  list.replaceChildren(...ICON_CATALOG.map(ic=>{
+  list.replaceChildren(...ICON_CATALOG.filter(ic=>!ic.gift).map(ic=>{
     const owned=ownedCosmetics.icons.includes(ic.id);
     const state=_shopItemState(owned,owned&&currentPlayerIcon===ic.id);
     return _shopCard('icon',ic,state,ic.svg,_shopPriceLabel(state,ic.price));
@@ -5354,7 +5394,7 @@ function renderShopIcons(){
 }
 function renderShopNameplates(){
   const list=$('shop-nameplate-list'); if(!list) return;
-  list.replaceChildren(...NAMEPLATE_CATALOG.map(np=>{
+  list.replaceChildren(...NAMEPLATE_CATALOG.filter(np=>!np.gift).map(np=>{
     const owned=ownedCosmetics.nameplates.includes(np.id);
     const state=_shopItemState(owned,owned&&currentNameplateSkin===np.id);
     return _shopCard('nameplate',np,state,'<span class="np-preview '+np.cls+'"><span class="npv-wind">東</span><span class="npv-name">Player</span></span>',_shopPriceLabel(state,np.price));
@@ -7290,6 +7330,7 @@ function resetLobby(){
   badge.textContent='0';
   badge.classList.remove('show');
   show('s-lobby');
+  showPendingGift();
 }
 
 function goLobby(){
@@ -8527,7 +8568,10 @@ function renderMagnifyHand(){
   // the-table budget above already gives the correct size; overriding it
   // upward with a minimum broke that guarantee). A crowded narrow screen
   // just gets small tiles instead.
-  tw=Math.max(1,Math.min(tw,190));
+  // The rows also have to fit .magnify-hand's height (78vh, less its 16px
+  // top padding), or it scrolls and the scroll bar covers the last tile.
+  const availHeight=window.innerHeight*.78-16-(rows.length-1)*vGap;
+  tw=Math.max(1,Math.min(tw,190,Math.floor((availHeight/rows.length-1)/1.4)));
   const th=Math.round(tw*1.4);
 
   hc.style.gap=vGap+'px';
@@ -9122,7 +9166,8 @@ function appendEndPanelMeld(container,meld,w,h){
   const calledId=meld.calledTileId;
   const tile=t=>w?mkEl(t,'tmd',w,h):mkElMd(t);
   if(meld.kanType==='ankan'){
-    const back=()=>{const d=document.createElement('div');d.className='kan-back re-kan-back';return d;};
+    // Same size as the face-up tiles, which may be fitted smaller than --tmd-w/h.
+    const back=()=>{const d=document.createElement('div');d.className='kan-back re-kan-back';if(w){d.style.width=w+'px';d.style.height=h+'px';}return d;};
     container.appendChild(back());
     container.appendChild(tile(meld.tiles[1]));
     container.appendChild(tile(meld.tiles[2]));
@@ -9606,6 +9651,7 @@ function startRoundReadyCountdown(){
   roundReadyTimer=setTimeout(sendRoundReady,ROUND_READY_MS);
 }
 function hideRoundReady(){
+  hideTenpaiHands();
   clearTimeout(roundReadyTimer);
   const box=$('re-next'); if(box) box.hidden=true;
   const status=$('ready-status'); if(status) status.textContent='';
@@ -9949,19 +9995,29 @@ function renderEndTiles(m,winnerIdx=currentEndWinnerIdx){
     (m.nagashiSeats||[]).forEach((ok,seat)=>{ if(ok) strip('流し満貫',nameOf(seat),'Only terminals and honours discarded, none called · paid as a mangan tsumo'); });
   } else if(m.reason==='draw'&&Array.isArray(m.tenpaiHands)){
     if(!m.tenpaiHands.some(Boolean)) strip('全員不聴','','No one was tenpai');
+    const rows=[];
     m.tenpaiHands.forEach((hand,seat)=>{
       if(!hand) return;
       const row=strip('聴牌',nameOf(seat));
       const tiles=document.createElement('div');tiles.className='re-tile-row';
-      // Placed first, then measured: the tiles are fitted to the strip's
-      // own inner width (.re-tile-row stretches across it), not the whole
-      // section's, so they never run under the strip's padding.
       row.appendChild(tiles);
-      const tpMeldCount=(m.tenpaiMelds?.[seat]||[]).reduce((n,meld)=>n+(meld.kanType==='ankan'?4:meld.tiles.length),0);
-      const {w:tw,h:th}=fitEndTileSize(tiles,hand.length+tpMeldCount);
-      for(const t of hand) tiles.appendChild(mkEl(t,'tmd',tw,th));
-      for(const meld of(m.tenpaiMelds?.[seat]||[])) appendEndPanelMeld(tiles,meld,tw,th);
+      rows.push({tiles,hand,melds:m.tenpaiMelds?.[seat]||[]});
     });
+    if(!rows.length) return;
+    // One tile size for every hand: as large as the longest hand allows, then
+    // smaller until all of them fit the screen's height.
+    const count=Math.max(...rows.map(r=>r.hand.length+r.melds.reduce((n,meld)=>n+(meld.kanType==='ankan'?4:meld.tiles.length),0)));
+    const fill=({w,h})=>rows.forEach(({tiles,hand,melds})=>{
+      tiles.innerHTML='';
+      for(const t of hand) tiles.appendChild(mkEl(t,'tmd',w,h));
+      for(const meld of melds) appendEndPanelMeld(tiles,meld,w,h);
+    });
+    const size=csTileSize(count), ratio=size.h/size.w, screen=$('s-end'), pad=getComputedStyle(rows[0].tiles.parentNode);
+    const avail=tp.clientWidth-parseFloat(pad.paddingLeft)-parseFloat(pad.paddingRight);
+    size.w=Math.max(14,Math.min(size.w,Math.floor((avail-(count-1)*3)/count))); // 3: .re-tile-row's gap
+    size.h=Math.round(size.w*ratio);
+    fill(size);
+    while(size.w>14&&screen.scrollHeight>screen.clientHeight){ size.w--; size.h=Math.round(size.w*ratio); fill(size); }
   }
 }
 
@@ -10053,11 +10109,25 @@ const END_CARD_HEADS={
   chonbo:{kanji:'チョンボ',romaji:'CHONBO',strips:true},
   nagashi:{kanji:'流し満貫',romaji:'NAGASHI MANGAN',strips:true},
 };
+// Holds the tenpai hands of an exhaustive draw on screen (.re-hands hides the
+// rest of the card) until "Tap to continue" or CS_FINAL_HOLD, the same as the
+// end of a win cutscene, then calls next(). hideTenpaiHands drops it without
+// next() when the player leaves or a new round starts.
+let tenpaiHandsTimer=null;
+function showTenpaiHands(next){
+  const box=$('re-hands-next'), bar=box.querySelector('.re-next-bar');
+  const go=()=>{ hideTenpaiHands(); try{ next(); }catch(e){ show('s-end'); } };
+  box.hidden=false; $('bhands-next').onclick=go;
+  bar.style.animation='none'; void bar.offsetWidth; bar.style.animation=''; bar.style.animationDuration=CS_FINAL_HOLD+'ms';
+  clearTimeout(tenpaiHandsTimer); tenpaiHandsTimer=setTimeout(go,CS_FINAL_HOLD);
+}
+function hideTenpaiHands(){ clearTimeout(tenpaiHandsTimer); $('re-hands-next').hidden=true; }
 function setEndStandings(on,o={}){
   const rec=document.querySelector('#s-end .rec'); if(!rec) return;
   rec.classList.toggle('re-standings',on);
   rec.classList.toggle('re-final',!!(on&&o.final));
   rec.classList.toggle('re-strips',!!(on&&o.strips)); // shows #re-tenpai's strips
+  rec.classList.toggle('re-hands',!!(on&&o.hands)); // only the strips (see showTenpaiHands)
   $('s-end').classList.toggle('re-standings-screen',on);
   rec.querySelector('.re-st-head')?.remove();
   if(!on) return;
@@ -10126,7 +10196,8 @@ function onEnd(m){
   lastEndState=m;
   $('coin-reward').textContent=''; // round-result panel never shows a payout
   const cardHead=END_CARD_HEADS[m.reason];
-  if(cardHead) setEndStandings(true,cardHead);
+  hideTenpaiHands();
+  if(cardHead) setEndStandings(true,{...cardHead,hands:m.reason==='draw'&&!!m.tenpaiHands?.some(Boolean)});
   else setEndStandings(m.reason==='tsumo'||m.reason==='ron');
   const loader=$('game-loading'); if(loader) loader.style.display='none';
   $('chat-bar').style.display='none';$('chat-panel').classList.remove('open');chatOpen=false;
@@ -10173,6 +10244,11 @@ function onEnd(m){
   // the uncapped --tmd-w/h size the fit logic exists to override.
   show('s-end');
   renderEndTiles(m);
+  // Tenpai hands first, on their own; the standings follow on their own card.
+  if(m.reason==='draw'&&m.tenpaiHands?.some(Boolean)) showTenpaiHands(()=>{ setEndStandings(true); showStandings(); });
+  else showStandings();
+  };
+  const showStandings=()=>{
   // Score table with delta column. Rows start in the PREVIOUS placement
   // order (by prevScores) with their old placement labels, the scores count
   // up, then the rows slide into the new order (reorderEndStandings) so a
@@ -10556,6 +10632,7 @@ function enterLobby(){
     $('s-lobby').classList.add('screen-in');
     setTimeout(()=>$('s-lobby').classList.remove('screen-in'),360);
     if(pendingDailyBonus){ showCoinBonus(pendingDailyBonus); pendingDailyBonus=null; }
+    showPendingGift();
   },252);
 }
 // Back to the start screen from the lobby — sends 'leave' unconditionally
@@ -10569,6 +10646,7 @@ function backToMenu(){
   show('s-start');
 }
 $('bstart').onclick=enterLobby;
+$('gift-note').hidden=Date.now()>=NEW_YEAR_GIFT_UNTIL;
 initReleaseNotes();
 $('about-version').onclick=handleVersionTap;
 // Landscape only (.turn in style.css covers the game while it is upright).
